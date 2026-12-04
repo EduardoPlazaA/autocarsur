@@ -793,7 +793,7 @@
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V81';
+  const VERSION_APP = 'V82';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -815,11 +815,46 @@
       if (ev.data === 'acs-nueva-version' && Date.now() - tAbrir < 10000 && !document.querySelector('input:focus, textarea:focus, select:focus')) location.reload();
     });
   }
+  /* V82 · Reintento ante fallas de Google: si la llamada no llega a ejecutarse (red caída, respuesta que no es JSON, error HTTP) se repite
+     2 veces más (a los 1,5 s y 4 s). Nunca se repite cuando nuestro servidor respondió (aunque sea con un error). Solo se reintentan lecturas
+     y guardados con idEnvio que el servidor no duplica (yaEnviado_); los de SIN_REINTENTO no (PIN, correcciones de marcas, etc.).
+     Cada falla queda anotada en el teléfono y se envía a la hoja Errores_App en la próxima llamada que funcione. */
+  const SIN_REINTENTO = ['ingresar', 'ingresarDashboard', 'cambiarMiPin', 'reiniciarPinTrabajador', 'corregirMarca', 'corregirMasivo', 'confirmarDocumento', 'actualizarVentasAhora', 'registrarFallasCliente'], ESPERAS_REINTENTO = [1500, 4000];
+  const MSG_GOOGLE = 'Google no respondió (se intentó 3 veces). Espera un minuto e intenta de nuevo; si sigue, avisa a Eduardo.';
+  let ultimaFallaGoogle = 0;
+  /* Texto para los avisos de error: si la última llamada falló por Google (después de reintentar), lo dice; si no, el texto de siempre */
+  const textoRed = base => (Date.now() - ultimaFallaGoogle < 5000 ? MSG_GOOGLE : base);
+  function anotarFalla(fn, tipo, intento, ms) {
+    try { const l = JSON.parse(localStorage.getItem('acs_fallas') || '[]'); l.push([new Date().toISOString(), fn, tipo, intento, ms]); localStorage.setItem('acs_fallas', JSON.stringify(l.slice(-50))); } catch (x) {}
+  }
+  function enviarFallas() {
+    let l; try { l = JSON.parse(localStorage.getItem('acs_fallas') || '[]'); } catch (x) { return; }
+    if (!l.length || !S.token || enviarFallas.enCurso) return;
+    enviarFallas.enCurso = true;
+    fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'registrarFallasCliente', args: [S.token, l] }) })
+      .then(r => r.json()).then(r => { if (r.ok && r.data && r.data.ok) { try { const ahora = JSON.parse(localStorage.getItem('acs_fallas') || '[]'); localStorage.setItem('acs_fallas', JSON.stringify(ahora.slice(l.length))); } catch (x) {} } })
+      .catch(() => {}).finally(() => { enviarFallas.enCurso = false; });
+  }
   function porApi(fn, args) {
     // Página publicada fuera de Google: habla con Apps Script por POST (sin cookies, así no le afectan las cuentas de Google abiertas)
-    return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
-      .then(r => r.json())
-      .then(r => { if (!r.ok) throw new Error(r.error); return r.data; });
+    const reintenta = !SIN_REINTENTO.includes(fn);
+    const intento = n => {
+      const t0 = Date.now(), falla = tipo => Object.assign(new Error(MSG_GOOGLE), { red: tipo });
+      return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
+        .then(r => { if (r.ok === false) throw falla('http ' + r.status); return typeof r.text === 'function' ? r.text() : r.json().then(JSON.stringify); }, () => { throw falla('red'); })
+        .then(t => { try { return JSON.parse(t); } catch (x) { throw falla('no-json'); } })
+        .catch(e => {
+          anotarFalla(fn, e.red || 'otro', n + 1, Date.now() - t0);
+          if (reintenta && n < ESPERAS_REINTENTO.length) return new Promise(ok => setTimeout(ok, ESPERAS_REINTENTO[n])).then(() => intento(n + 1));
+          ultimaFallaGoogle = Date.now();
+          throw e;
+        });
+    };
+    return intento(0).then(r => {
+      if (fn !== 'registrarFallasCliente') setTimeout(enviarFallas, 0);
+      if (!r.ok) throw new Error(r.error); // error de nuestro servidor: no se reintenta
+      return r.data;
+    });
   }
   /* Indicador de carga: aparece en cada espera y avisa si tarda más de lo normal */
   let cargas = 0, tLento = null, tMostrar = null;
@@ -949,7 +984,7 @@
       if (primeraVez && !conSesion) elegirRecordado();
       if (cfg.estado) pintarEstado(cfg.estado);
       else if (cfg.sesion) sesionError(new Error(cfg.sesion));
-    }).catch(() => { if (primeraVez) $('listaNombres').innerHTML = '<div class="empty">No se pudo cargar. Revisa tu conexión y recarga.</div>'; });
+    }).catch(() => { if (primeraVez) $('listaNombres').innerHTML = '<div class="empty">' + textoRed('No se pudo cargar. Revisa tu conexión y recarga.') + '</div>'; });
   }
 
   function pintarNombres() {
@@ -1009,7 +1044,7 @@
       store.set('acs_usuario', r.usuario.id);
       store.set('acs_sesion', { token: r.token, usuario: r.usuario, estado: r.estado, exp: Date.now() + 13 * 3600 * 1000 });
       entrarMenu(r.estado);
-    }).catch(err => { S.ocupado = false; S.pin = ''; pintarDots(); $('pinMsg').textContent = 'Sin conexión. Intenta de nuevo.'; });
+    }).catch(err => { S.ocupado = false; S.pin = ''; pintarDots(); $('pinMsg').textContent = textoRed('Sin conexión. Intenta de nuevo.'); });
   }
 
   /* ── Mi PIN: PIN actual → PIN nuevo → repetir (y, para Felipe, PIN temporal de otra persona) ── */
@@ -1068,7 +1103,7 @@
       if (!r.ok) return errorMp(r.error, r.paso === 'actual' ? 'actual' : 'nuevo');
       Object.assign(MP, { paso: 'actual', actual: '', nuevo: '', pin: '' }); pintarMp();
       modal('ok', 'PIN cambiado', 'Desde ahora ingresa con tu PIN nuevo.', '', [{ t: 'Listo', fn: () => ver('v-menu') }]);
-    }).catch(err => { MP.ocupado = false; if (!sesionError(err)) errorMp('Sin conexión. Intenta de nuevo.', 'actual'); });
+    }).catch(err => { MP.ocupado = false; if (!sesionError(err)) errorMp(textoRed('Sin conexión. Intenta de nuevo.'), 'actual'); });
   }
   $('mpPersonas').addEventListener('click', e => {
     const b = e.target.closest('[data-mpp]'); if (!b) return;
@@ -1226,7 +1261,7 @@
         if (r.ok) { pintarEstado(r.estado); modal('ok', '¡Listo!', r.mensaje, r.aviso || '', [{ t: 'Volver al menú', cls: 'dark' }]); }
         else modal('err', 'No se pudo registrar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
       })
-      .catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', typeof e === 'string' ? e : 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); });
+      .catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', typeof e === 'string' ? e : textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
   }
 
   /* ── Cierre ── */
@@ -1340,7 +1375,7 @@
       else modal('err', S.corrige ? 'No se pudo corregir' : 'No se pudo registrar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
     }).catch(e => {
       S.ocupado = false; b.textContent = S.corrige ? 'Guardar corrección' : 'Registrar cierre'; b.disabled = false;
-      if (!sesionError(e)) modal('err', 'No se pudo registrar', typeof e === 'string' ? e : 'Sin conexión. Tus datos siguen en el formulario: intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]);
+      if (!sesionError(e)) modal('err', 'No se pudo registrar', typeof e === 'string' ? e : textoRed('Sin conexión. Tus datos siguen en el formulario: intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]);
     });
   }
 
@@ -1357,7 +1392,7 @@
     servidor('actualizarVentasAhora', S.token).then(r => {
       if (r && r.operacion) { pintarOperacion(r.operacion); if (S.estado) S.estado.operacion = r.operacion; }
       m.textContent = r && r.ok ? 'Listo' : (r && r.error) || 'No se pudo actualizar.';
-    }).catch(e => { if (!sesionError(e)) m.textContent = 'No se pudo actualizar. Revisa tu conexión.'; })
+    }).catch(e => { if (!sesionError(e)) m.textContent = textoRed('No se pudo actualizar. Revisa tu conexión.'); })
       .finally(() => { b.disabled = false; b.textContent = '↻ Actualizar ventas'; });
   });
   function pintarOperacion(op) {
@@ -1549,7 +1584,7 @@
         if (!r.ok) return modal('err', 'No se pudo registrar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
         modal('ok', '¡Retiro registrado!', r.mensaje, r.aviso || '', [{ t: 'Continuar', cls: 'dark' }]);
         efectivoActualizado(r);
-      }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); }) },
+      }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); }) },
       { t: 'Revisar', sec: true },
     ]);
   }
@@ -1587,7 +1622,7 @@
         if (!r.ok) return modal('err', 'No se pudo registrar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
         modal('ok', '¡Depósito registrado!', r.mensaje, r.aviso || '', [{ t: 'Continuar', cls: 'dark' }]);
         efectivoActualizado(r);
-      }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); }) },
+      }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); }) },
       { t: 'Revisar', sec: true },
     ]);
   }
@@ -1603,7 +1638,7 @@
         if (!r.ok) return modal('err', 'No se pudo registrar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
         modal('ok', '¡Gasto registrado!', r.mensaje, r.aviso || '', [{ t: 'Continuar', cls: 'dark' }]);
         efectivoActualizado(r);
-      }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); }) },
+      }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); }) },
       { t: 'Revisar', sec: true },
     ]);
   }
@@ -1637,7 +1672,7 @@
     servidor('obtenerProveedores', S.token).then(r => {
       const primera = !PV.datos; PV.datos = r;
       if (primera || (!PV.tocado && !$('v-prov').classList.contains('hidden'))) pintarProv();
-    }).catch(e => { if (!sesionError(e)) $('pvContenido').innerHTML = '<div class="empty">No se pudo cargar. Revisa tu conexión.</div>'; });
+    }).catch(e => { if (!sesionError(e)) $('pvContenido').innerHTML = '<div class="empty">' + textoRed('No se pudo cargar. Revisa tu conexión.') + '</div>'; });
   }
   /* ── Gastos de la empresa (V80 · solo Felipe y Eduardo; el servidor lo valida en cada consulta) ──
      gasto: [id, fecha, categoría, local, monto, descripción, tiene respaldo, registró, estado, anulación, origen FORM|CIERRE] */
@@ -1647,7 +1682,7 @@
     ver('v-gastos'); GA.tab = tab || GA.tab; marcarTabGastos();
     if (GA.datos) pintarGastos(); else $('gaCont').innerHTML = '<div class="empty">Cargando…</div>';
     servidor('obtenerGastos', S.token).then(r => { GA.datos = r; if (!GA.mes) GA.mes = r.hoy.slice(0, 7); if (!GA.tocado) pintarGastos(); })
-      .catch(e => { if (!sesionError(e)) $('gaCont').innerHTML = '<div class="empty">No se pudo cargar. Revisa tu conexión.</div>'; });
+      .catch(e => { if (!sesionError(e)) $('gaCont').innerHTML = '<div class="empty">' + textoRed('No se pudo cargar. Revisa tu conexión.') + '</div>'; });
   }
   function marcarTabGastos() { document.querySelectorAll('[data-ga]').forEach(x => x.classList.toggle('on', x.dataset.ga === GA.tab)); }
   document.querySelectorAll('[data-ga]').forEach(b => b.addEventListener('click', () => { GA.tab = b.dataset.ga; GA.tocado = false; marcarTabGastos(); if (GA.datos) pintarGastos(); }));
@@ -1712,7 +1747,7 @@
           if (!r.ok) return modal('err', 'No se pudo registrar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
           GA.datos = r; GA.tocado = false; GA.catSel = ''; GA.locSel = ''; GA.comp = null; pintarGastos();
           modal('ok', '¡Gasto registrado!', r.mensaje, '', [{ t: 'Registrar otro', cls: 'dark' }, { t: 'Ver movimientos', sec: true, fn: () => { GA.tab = 'mov'; GA.mes = fecha.slice(0, 7); marcarTabGastos(); pintarGastos(); } }]);
-        }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', 'Sin conexión. Tus datos siguen en el formulario: intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); }) },
+        }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', textoRed('Sin conexión. Tus datos siguen en el formulario: intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); }) },
         { t: 'Revisar', sec: true },
       ]);
     });
@@ -1753,7 +1788,7 @@
           api('anularGasto', S.token, { id: g[0], motivo, idEnvio: nuevoId() }).then(r => {
             if (!r.ok) return modal('err', 'No se pudo anular', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
             GA.datos = r; pintarGastos(); modal('ok', 'Gasto anulado', r.mensaje, '', [{ t: 'Continuar', cls: 'dark' }]);
-          }).catch(x => { if (!sesionError(x)) modal('err', 'No se pudo anular', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); });
+          }).catch(x => { if (!sesionError(x)) modal('err', 'No se pudo anular', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
         } },
         { t: 'No, volver', sec: true },
       ]);
@@ -1774,7 +1809,7 @@
       if (w && !w.closed) w.location.href = url;
       else { const a = document.createElement('a'); a.href = url; a.download = r.nombre || 'respaldo'; document.body.appendChild(a); a.click(); a.remove(); }
       setTimeout(() => URL.revokeObjectURL(url), 5 * 60000);
-    }).catch(x => { if (w) w.close(); if (!sesionError(x)) fallo('Sin conexión. Intenta de nuevo.'); });
+    }).catch(x => { if (w) w.close(); if (!sesionError(x)) fallo(textoRed('Sin conexión. Intenta de nuevo.')); });
   });
   function marcarTabProv() { document.querySelectorAll('[data-pv]').forEach(x => x.classList.toggle('on', x.dataset.pv === PV.tab)); }
   document.querySelectorAll('[data-pv]').forEach(b => b.addEventListener('click', () => { PV.tab = b.dataset.pv; marcarTabProv(); if (PV.datos) pintarProv(); }));
@@ -1796,7 +1831,7 @@
       if (w && !w.closed) w.location.href = url;
       else { const a = document.createElement('a'); a.href = url; a.download = r.nombre || 'comprobante'; document.body.appendChild(a); a.click(); a.remove(); }
       setTimeout(() => URL.revokeObjectURL(url), 5 * 60000);
-    }).catch(x => { if (w) w.close(); if (!sesionError(x)) fallo('Sin conexión. Intenta de nuevo.'); });
+    }).catch(x => { if (w) w.close(); if (!sesionError(x)) fallo(textoRed('Sin conexión. Intenta de nuevo.')); });
   });
   function provActualizado(d) {
     PV.datos = d;
@@ -1890,7 +1925,7 @@
         }
         if (!r.ok) return modal('err', r.existe ? 'Ya existe' : 'No se pudo agregar', r.error, r.existe ? 'Lo dejé elegido en la lista.' : '', [{ t: 'Entendido', cls: 'dark' }]);
         modal('ok', 'Proveedor agregado', r.mensaje, 'Ya quedó elegido en esta compra.', [{ t: 'Listo', cls: 'dark' }]);
-      }).catch(x => { b.disabled = false; if (!sesionError(x)) modal('err', 'No se pudo agregar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); });
+      }).catch(x => { b.disabled = false; if (!sesionError(x)) modal('err', 'No se pudo agregar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
     });
   }
   const PLAZOS_SUG = [0, 15, 30, 45, 60, 90, 120];
@@ -1915,7 +1950,7 @@
         if (!r.ok) return modal('err', 'No se pudo cambiar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
         caja.classList.add('hidden'); infoProv(d);
         modal('ok', 'Plazo actualizado', r.mensaje, 'Rige para las facturas que se registren desde ahora.', [{ t: 'Listo', cls: 'dark' }]);
-      }).catch(x => { b.disabled = false; if (!sesionError(x)) modal('err', 'No se pudo cambiar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); });
+      }).catch(x => { b.disabled = false; if (!sesionError(x)) modal('err', 'No se pudo cambiar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
     });
   }
   const opcionesProv = d => `<option value="">Elegir…</option>${d.proveedores.map(p => `<option value="${esc(p[0])}">${esc(p[0])}</option>`).join('')}${d.registra ? '<option value="__nuevo">+ Agregar proveedor nuevo…</option>' : ''}`;
@@ -1962,7 +1997,7 @@
         if (!r.ok) return modal('err', 'No se pudo registrar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
         modal('ok', '¡Compra registrada!', r.mensaje, r.aviso || '', [{ t: 'Continuar', cls: 'dark' }]);
         pintarProv();
-      }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); }) },
+      }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); }) },
       { t: 'Revisar', sec: true },
     ]);
   }
@@ -2017,7 +2052,7 @@
             if (r.datos) { provActualizado(r.datos); pintarProv(); }
             if (!r.ok) return modal('err', 'No se pudo abonar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
             modal('ok', r.pagada ? '¡Factura pagada!' : '¡Abono registrado!', r.mensaje, '', [{ t: 'Continuar', cls: 'dark' }]);
-          }).catch(x => { if (!sesionError(x)) modal('err', 'No se pudo abonar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); }) },
+          }).catch(x => { if (!sesionError(x)) modal('err', 'No se pudo abonar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); }) },
           { t: 'Revisar', sec: true }]);
       });
       inp.focus();
@@ -2053,7 +2088,7 @@
           if (r.datos) { provActualizado(r.datos); pintarProv(); }
           if (!r.ok) return modal('err', 'No se pudo guardar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
           modal('ok', '¡Distribución guardada!', r.mensaje, '', [{ t: 'Continuar', cls: 'dark' }]);
-        }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo guardar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); });
+        }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo guardar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
       });
     });
   }
@@ -2095,7 +2130,7 @@
           if (r.datos) { provActualizado(r.datos); pintarProv(); }
           if (!r.ok) return modal('err', 'No se pudo registrar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
           modal('ok', '¡Pago registrado!', r.mensaje, '', [{ t: 'Continuar', cls: 'dark' }]);
-        }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); }) },
+        }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); }) },
         { t: 'Revisar', sec: true },
       ]);
     });
@@ -2111,7 +2146,7 @@
           if (r.datos) { provActualizado(r.datos); pintarProv(); }
           if (!r.ok) return modal('err', 'No se pudo anular', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
           modal('ok', 'Factura anulada', r.mensaje, 'Queda registrada como anulada con tu nombre y el motivo.', [{ t: 'Continuar', cls: 'dark' }]);
-        }).catch(x => { if (!sesionError(x)) modal('err', 'No se pudo anular', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); });
+        }).catch(x => { if (!sesionError(x)) modal('err', 'No se pudo anular', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
       } },
       { t: 'No, volver', sec: true },
     ]);
@@ -2170,7 +2205,7 @@
   function cargarTurnos(desde) {
     if (!TU.datos || desde) $('tuCont').innerHTML = '<div class="empty">Cargando…</div>';
     servidor('obtenerTurnos', S.token, desde).then(r => { TU.datos = r; TU.abierto = null; pintarTurnos(); })
-      .catch(e => { if (!sesionError(e)) $('tuCont').innerHTML = '<div class="empty">No se pudo cargar. Revisa tu conexión.</div>'; });
+      .catch(e => { if (!sesionError(e)) $('tuCont').innerHTML = '<div class="empty">' + textoRed('No se pudo cargar. Revisa tu conexión.') + '</div>'; });
   }
   $('tuAnt').addEventListener('click', () => TU.datos && cargarTurnos(sumarDia(TU.datos.desde, -7)));
   $('tuSig').addEventListener('click', () => TU.datos && cargarTurnos(sumarDia(TU.datos.desde, 7)));
@@ -2246,7 +2281,7 @@
       if (r.datos) TU.datos = r.datos;
       TU.abierto = null; pintarTurnos();
       modal('ok', 'Turno guardado', r.mensaje, 'Cuenta para horas extra, atrasos y marcas pendientes.', [{ t: 'Listo', cls: 'dark' }]);
-    }).catch(x => { b.disabled = false; if (!sesionError(x)) modal('err', 'No se pudo guardar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); });
+    }).catch(x => { b.disabled = false; if (!sesionError(x)) modal('err', 'No se pudo guardar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
   });
   $('tuCont').addEventListener('change', e => { if (!TU.abierto) return; if (e.target.id === 'tuE') TU.abierto.e = e.target.value; if (e.target.id === 'tuS') TU.abierto.s = e.target.value; });
 
@@ -2267,7 +2302,7 @@
   function cargarHoras(mes) {
     if (!HX.datos || HX.datos.mes !== mes) $('tuHoras').innerHTML = '<div class="empty">Cargando…</div>';
     servidor('obtenerHorasEquipo', S.token, mes).then(r => { HX.datos = r; HX.mes = r.mes; pintarHoras(); })
-      .catch(e => { if (!sesionError(e)) $('tuHoras').innerHTML = '<div class="empty">No se pudo cargar. Revisa tu conexión.</div>'; });
+      .catch(e => { if (!sesionError(e)) $('tuHoras').innerHTML = '<div class="empty">' + textoRed('No se pudo cargar. Revisa tu conexión.') + '</div>'; });
   }
   function pintarHoras() {
     const d = HX.datos, p = d.personas.find(x => x.id === HX.abierto);
@@ -2340,7 +2375,7 @@
       if (!r.ok) { pintarHoras(); return modal('err', 'No se pudo guardar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]); }
       HX.form = null; pintarHoras();
       modal('ok', 'Listo', r.mensaje, 'Se ve en el resumen del mes y en Mi resumen de la persona.', [{ t: 'Listo', cls: 'dark' }]);
-    }).catch(x => { if (!sesionError(x)) modal('err', 'No se pudo guardar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); });
+    }).catch(x => { if (!sesionError(x)) modal('err', 'No se pudo guardar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
   }
 
   /* ── Mi tiempo: vacaciones y días sueltos. Días hábiles = lunes a viernes sin feriados (el sábado no se descuenta, art. 69) ── */
@@ -2348,7 +2383,7 @@
   function abrirTiempo() { ver('v-tiempo'); if (TI.d) pintarTiempo(); cargarTiempo(); }
   function cargarTiempo() {
     servidor('obtenerMiTiempo', S.token).then(r => { TI.d = r; pintarTiempo(); })
-      .catch(e => { if (!sesionError(e)) $('tiCont').innerHTML = '<div class="empty">No se pudo cargar. Revisa tu conexión.</div>'; });
+      .catch(e => { if (!sesionError(e)) $('tiCont').innerHTML = '<div class="empty">' + textoRed('No se pudo cargar. Revisa tu conexión.') + '</div>'; });
   }
   const numDias = x => String(Math.round(x * 100) / 100).replace('.', ',');
   const habilTI = f => { const w = new Date(f + 'T12:00:00Z').getUTCDay(); return w >= 1 && w <= 5 && !TI.d.feriados.includes(f); };
@@ -2495,7 +2530,7 @@
       pintarTiempo();
       if (!r.ok) return modal('err', 'No se pudo guardar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
       modal('ok', fn === 'solicitarVacaciones' ? 'Solicitud enviada' : 'Listo', r.mensaje, r.fueraPlazo ? 'Quedó marcada fuera de plazo (menos de un mes de anticipación).' : '', [{ t: 'Listo', cls: 'dark' }]);
-    }).catch(x => { if (!sesionError(x)) modal('err', 'No se pudo guardar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); });
+    }).catch(x => { if (!sesionError(x)) modal('err', 'No se pudo guardar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
   }
 
   /* ── Mensaje del día (lunes, fiestas de fin de año, cumpleaños): lo arma el servidor; cerrarlo lo oculta solo hoy ── */
@@ -2555,7 +2590,7 @@
     pintarResumen();
     if (rsFresco()) return; // recién traído en segundo plano: abre al instante
     (RS.d ? servidor : api)('obtenerMiResumen', S.token).then(d => { RS.d = d; RS.demo = null; RS.hora = Date.now(); pintarResumen(); })
-      .catch(e => { if (!sesionError(e) && !RS.d) $('rsCont').innerHTML = '<div class="empty">No se pudo cargar. Revisa tu conexión.</div>'; });
+      .catch(e => { if (!sesionError(e) && !RS.d) $('rsCont').innerHTML = '<div class="empty">' + textoRed('No se pudo cargar. Revisa tu conexión.') + '</div>'; });
   }
   document.querySelectorAll('#rsPer [data-rp]').forEach(b => b.addEventListener('click', () => {
     RS.per = b.dataset.rp; document.querySelectorAll('#rsPer [data-rp]').forEach(x => x.classList.toggle('on', x === b)); pintarResumen();
@@ -2717,7 +2752,7 @@
       CO.datos = d; CO.hora = Date.now();
       if (!d.personas.some(p => p.id === CO.persona)) CO.persona = (d.personas[0] || {}).id;
       pintarCorr();
-    }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo cargar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); });
+    }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo cargar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
   }
   function irA(fecha) {
     const d = CO.datos; if (d && fecha > d.hoy) return;
@@ -2823,7 +2858,7 @@
     $('mvCerrar').addEventListener('click', cerrarMasivo);
   }
   const datosMasivo = extra => Object.assign({ ids: MV.ids, desde: MV.desde, hasta: MV.hasta, modo: MV.modo, mes: CO.datos && CO.datos.mes }, extra);
-  const falloMasivo = e => { if (!sesionError(e)) modal('err', 'No se pudo procesar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); };
+  const falloMasivo = e => { if (!sesionError(e)) modal('err', 'No se pudo procesar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); };
   function revisarMasivo() {
     if (!MV.ids.length) return modal('err', 'Elige a alguien', 'Toca el nombre de al menos una persona.', '', [{ t: 'Entendido', cls: 'dark' }]);
     api('corregirMasivo', S.token, datosMasivo({ soloVer: true })).then(r => {
@@ -2909,7 +2944,7 @@
         if (!r.ok) return modal('err', 'No se guardó', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
         CO.datos = r; CO.hora = Date.now(); CO.form = null; S.estadoHora = 0; pintarCorr();
         modal('ok', 'Listo', r.mensaje, 'Quedó registrado con el motivo.', [{ t: 'Seguir', cls: 'dark' }]);
-      }).catch(e => { if (!sesionError(e)) modal('err', 'No se guardó', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); });
+      }).catch(e => { if (!sesionError(e)) modal('err', 'No se guardó', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
     });
   }
 
@@ -3018,7 +3053,7 @@
       else { const a = document.createElement('a'); a.href = url; a.download = r.nombre; document.body.appendChild(a); a.click(); a.remove(); }
       setTimeout(() => URL.revokeObjectURL(url), 5 * 60000);
       if (r.estado) { pintarEstado(r.estado); pintarDocs(r.estado.docs); }
-    }).catch(e => { if (w) w.close(); if (!sesionError(e)) fallo('Sin conexión. Intenta de nuevo.'); });
+    }).catch(e => { if (w) w.close(); if (!sesionError(e)) fallo(textoRed('Sin conexión. Intenta de nuevo.')); });
   }
   function confirmarDoc(id) {
     const d = ((S.estado && S.estado.docs) || []).find(x => x.id === id);
@@ -3028,7 +3063,7 @@
           if (!r.ok) return modal('err', 'No se pudo confirmar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
           if (r.estado) { pintarEstado(r.estado); pintarDocs(r.estado.docs); }
           modal('ok', 'Recepción confirmada', r.mensaje, '', [{ t: 'Listo', cls: 'dark' }]);
-        }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo confirmar', 'Sin conexión. Intenta de nuevo.', '', [{ t: 'Entendido', cls: 'dark' }]); }) },
+        }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo confirmar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); }) },
       { t: 'Todavía no', sec: true },
     ]);
   }

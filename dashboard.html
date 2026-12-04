@@ -369,11 +369,21 @@ if (EN_API && 'serviceWorker' in navigator) {
     if (ev.data === 'acs-nueva-version' && Date.now() - tAbrir < 10000 && !document.querySelector('input:focus, textarea:focus, select:focus')) location.reload();
   });
 }
+/* V82 · Reintento ante fallas de Google (igual que la app): 2 reintentos (1,5 s y 4 s) solo si la llamada no llegó a ejecutarse;
+   nunca si nuestro servidor respondió. No se reintentan las de SIN_REINTENTO (ingreso con PIN, "Actualizar ventas"). */
+const SIN_REINTENTO = ['ingresar', 'ingresarDashboard', 'cambiarMiPin', 'reiniciarPinTrabajador', 'corregirMarca', 'corregirMasivo', 'confirmarDocumento', 'actualizarVentasAhora', 'registrarFallasCliente'], ESPERAS_REINTENTO = [1500, 4000];
+const MSG_GOOGLE = 'Google no respondió (se intentó 3 veces). Espera un minuto e intenta de nuevo; si sigue, avisa a Eduardo.';
 function porApi(fn, args) {
   // Página publicada fuera de Google: habla con Apps Script por POST (sin cookies, así no le afectan las cuentas de Google abiertas)
-  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
-    .then(r => r.json())
-    .then(r => { if (!r.ok) throw new Error(r.error); return r.data; });
+  const reintenta = !SIN_REINTENTO.includes(fn);
+  const intento = n => {
+    const falla = tipo => Object.assign(new Error(MSG_GOOGLE), { red: tipo });
+    return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
+      .then(r => { if (r.ok === false) throw falla('http ' + r.status); return typeof r.text === 'function' ? r.text() : r.json().then(JSON.stringify); }, () => { throw falla('red'); })
+      .then(t => { try { return JSON.parse(t); } catch (x) { throw falla('no-json'); } })
+      .catch(e => { if (reintenta && n < ESPERAS_REINTENTO.length) return new Promise(ok => setTimeout(ok, ESPERAS_REINTENTO[n])).then(() => intento(n + 1)); throw e; });
+  };
+  return intento(0).then(r => { if (!r.ok) throw new Error(r.error); return r.data; });
 }
   /* Indicador de carga: aparece en cada espera y avisa si tarda más de lo normal */
   let cargas = 0, tLento = null;
