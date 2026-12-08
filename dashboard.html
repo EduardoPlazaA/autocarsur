@@ -1509,7 +1509,7 @@ function pintarFranja() {
   $('franjaEf').innerHTML = `
     <div class="${r.nRetirar && r.antiguoRetirar >= lim ? 'alerta' : ''}"><small>💵 Por retirar en locales</small><b class="num">${clp(r.porRetirar)}</b>
       <em>${r.nRetirar ? Object.entries(r.porRetirarLocal).map(([l, m]) => `${esc(l)} ${mm(m)}`).join(' · ') : 'Nada pendiente'}</em></div>
-    <div class="${r.nDepositar && r.antiguoDepositar >= lim ? 'alerta' : ''}"><small>👜 Por depositar (en poder de Leandro)</small><b class="num">${clp(r.porDepositar)}</b>
+    <div class="${r.nDepositar && r.antiguoDepositar >= lim ? 'alerta' : ''}"><small>👜 Por depositar (ya retirado de los locales)</small><b class="num">${clp(r.porDepositar)}</b>
       <em>${r.nDepositar ? `${r.nDepositar} monto(s) · el más antiguo hace ${r.antiguoDepositar} día(s)` : 'Nada pendiente'}</em></div>
     <div class="${r.diferenciaMes || r.nBajados ? 'alerta' : ''}"><small>🏦 Depositado este mes</small><b class="num">${clp(r.depositadoMes)}</b>
       <em>${r.nBajados ? `⚠️ ${r.nBajados} retiro(s) corregido(s) a la baja` : r.diferenciaMes ? 'Diferencias: ' + (r.diferenciaMes > 0 ? '+' : '-') + clp(Math.abs(r.diferenciaMes)) : 'Sin diferencias'}</em></div>`;
@@ -1523,7 +1523,7 @@ function tabEfectivo() {
   const ret = ef.porRetirar.filter(loc), dep = ef.porDepositar.filter(loc);
   let html = '<div class="grid kpis">';
   html += kpi('Por retirar en locales', clp(r.porRetirar), r.nRetirar ? `${r.nRetirar} cierre(s) · más antiguo ${r.antiguoRetirar} día(s)` : 'Nada pendiente');
-  html += kpi('Por depositar', clp(r.porDepositar), r.nDepositar ? `${r.nDepositar} monto(s) en poder de Leandro` : 'Nada pendiente');
+  html += kpi('Por depositar', clp(r.porDepositar), r.nDepositar ? `${r.nDepositar} monto(s) ya retirado(s), sin depositar` : 'Nada pendiente');
   html += kpi('Depositado este mes', clp(r.depositadoMes), r.diferenciaMes ? `<span class="chip down">Diferencias ${r.diferenciaMes > 0 ? '+' : '-'}${clp(Math.abs(r.diferenciaMes))}</span>` : '<span class="chip up">Todo cuadra</span>');
   html += kpi('Alertas', ent(r.alertas), `Montos con ${lim} día(s) o más sin moverse`);
   html += '</div>';
@@ -1537,7 +1537,7 @@ function tabEfectivo() {
     ${ret.length ? `<div class="tabla"><table><thead><tr><th>Local</th><th>Cierre</th><th>Declarado por</th><th class="r">Monto</th><th class="r">Antigüedad</th></tr></thead><tbody>
       ${ret.map(x => `<tr><td>${esc(x.local)}</td><td>${fCorta(x.fecha)} ${esc(x.hora)}</td><td>${esc(x.declaradoPor)}</td><td class="r num">${clp(x.declarado)}</td><td class="r">${diasEf(x.dias, x.alerta)}</td></tr>`).join('')}
       </tbody><tfoot><tr><td colspan="3">Total</td><td class="r num">${clp(ret.reduce((s, x) => s + x.declarado, 0))}</td><td></td></tr></tfoot></table></div>` : '<p class="vacio">Nada pendiente 👌</p>'}</div>
-    <div class="card"><h3>Pendiente de depósito</h3><div class="sub">Efectivo que Leandro ya retiró y aún no deposita</div>
+    <div class="card"><h3>Pendiente de depósito</h3><div class="sub">Efectivo ya retirado de los locales que aún no se deposita</div>
     ${dep.length ? `<div class="tabla"><table><thead><tr><th>Local</th><th>Cierre</th><th>Retirado</th><th class="r">Declarado</th><th class="r">Recibido</th><th class="r">Antigüedad</th></tr></thead><tbody>
       ${dep.map(x => { const d = (x.recibido || 0) - x.declarado; return `<tr><td>${esc(x.local)}</td><td>${fCorta(x.fecha)}</td><td>${fCorta(x.fechaRetiro)}</td>
         <td class="r num">${clp(x.declarado)}</td><td class="r num">${clp(x.recibido)}${d ? ` <span class="chip down">${d > 0 ? '+' : '-'}${clp(Math.abs(d))}</span>` : ''}</td><td class="r">${diasEf(x.dias, x.alerta)}</td></tr>`; }).join('')}
