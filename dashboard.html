@@ -202,6 +202,7 @@
   .franjaEf b { font-size: 20px; color: var(--black); font-variant-numeric: tabular-nums; }
   .franjaEf em { display: block; font-style: normal; font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .franjaEf .alerta em, .franjaEf .alerta b { color: var(--red); }
+  .franjaEf .ef-local em { color: var(--red); font-weight: 700; }
   .visor { position: fixed; inset: 0; z-index: 40; background: rgba(11,11,12,.75); display: grid; place-items: center; padding: 20px; }
   .visor img { max-width: min(92vw, 900px); max-height: 86vh; border-radius: 10px; background: #fff; }
   .visor button { position: absolute; top: 16px; right: 16px; }
@@ -1587,15 +1588,14 @@ function tabVacaciones(r) {
 }
 
 /* ═══════════════ Efectivo (datos siempre reales) ═══════════════ */
+/* V85 · Efectivo en locales: [local, monto, total de los locales] (retiros de los cierres desde el 9-dic, aún sin retirar) */
+const efectivoLocales = r => { const el = r.enLocales || { total: 0, porLocal: {} }; return Object.entries(el.porLocal).map(([l, m]) => [l, m, el.total]); };
 const diasEf = (d, alerta) => `<span class="chip ${alerta ? 'down' : 'neu'}">${d === 0 ? 'hoy' : d === 1 ? '1 día' : d + ' días'}</span>`;
 function pintarFranja() {
   const ef = E.R.efectivo; if (!ef) return;
   const r = ef.resumen, lim = ef.alertaDias;
   $('franjaEf').innerHTML = `
-    <div class="${r.nRetirar && r.antiguoRetirar >= lim ? 'alerta' : ''}"><small>💵 Por retirar en locales</small><b class="num">${clp(r.porRetirar)}</b>
-      <em>${r.nRetirar ? Object.entries(r.porRetirarLocal).map(([l, m]) => `${esc(l)} ${mm(m)}`).join(' · ') : 'Nada pendiente'}</em></div>
-    <div class="${r.nDepositar && r.antiguoDepositar >= lim ? 'alerta' : ''}"><small>👜 Por depositar (ya retirado de los locales)</small><b class="num">${clp(r.porDepositar)}</b>
-      <em>${r.nDepositar ? `${r.nDepositar} monto(s) · el más antiguo hace ${r.antiguoDepositar} día(s)` : 'Nada pendiente'}</em></div>
+    ${efectivoLocales(r).map(([l, m, tot]) => `<div class="ef-local"><small>💵 Efectivo en ${esc(l)}</small><b class="num">${clp(m)}</b><em>Total locales: ${clp(tot)}</em></div>`).join('')}
     <div class="${r.diferenciaMes || r.nBajados ? 'alerta' : ''}"><small>🏦 Depositado este mes</small><b class="num">${clp(r.depositadoMes)}</b>
       <em>${r.nBajados ? `⚠️ ${r.nBajados} retiro(s) corregido(s) a la baja` : r.diferenciaMes ? 'Diferencias: ' + (r.diferenciaMes > 0 ? '+' : '-') + clp(Math.abs(r.diferenciaMes)) : 'Sin diferencias'}</em></div>`;
   $('franjaEf').classList.remove('hidden');
@@ -1607,8 +1607,7 @@ function tabEfectivo() {
   const loc = x => E.local === 'TODOS' || x.local === E.local;
   const ret = ef.porRetirar.filter(loc), dep = ef.porDepositar.filter(loc);
   let html = '<div class="grid kpis">';
-  html += kpi('Por retirar en locales', clp(r.porRetirar), r.nRetirar ? `${r.nRetirar} cierre(s) · más antiguo ${r.antiguoRetirar} día(s)` : 'Nada pendiente');
-  html += kpi('Por depositar', clp(r.porDepositar), r.nDepositar ? `${r.nDepositar} monto(s) ya retirado(s), sin depositar` : 'Nada pendiente');
+  efectivoLocales(r).forEach(([l, m, tot]) => { html += kpi('Efectivo en ' + esc(l), clp(m), `<span style="color:var(--red);font-weight:700">Total locales: ${clp(tot)}</span>`); });
   html += kpi('Depositado este mes', clp(r.depositadoMes), r.diferenciaMes ? `<span class="chip down">Diferencias ${r.diferenciaMes > 0 ? '+' : '-'}${clp(Math.abs(r.diferenciaMes))}</span>` : '<span class="chip up">Todo cuadra</span>');
   html += kpi('Alertas', ent(r.alertas), `Montos con ${lim} día(s) o más sin moverse`);
   html += '</div>';
@@ -2198,7 +2197,7 @@ const MOCK = {
       porRetirar: [{ id: 'R1', fecha: hoy, hora: '19:40', local: 'Violeta Parra', declaradoPor: 'Leidy Hernandez', declarado: 250000, dias: 0, alerta: false }],
       porDepositar: [{ id: 'R0', fecha: hoy, hora: '19:30', local: 'Gabriela Mistral', fechaRetiro: hoy, declarado: 120000, recibido: 115000, dias: 2, alerta: true }],
       depositos: [{ id: 'D1', fecha: hoy, hora: '12:10', por: 'Leandro Nenen', monto: 280000, esperado: 280000, diferencia: 0, retiros: 2, comprobante: false, obs: '' }],
-      resumen: { porRetirar: 250000, porRetirarLocal: { 'Violeta Parra': 250000 }, nRetirar: 1, porDepositar: 115000, nDepositar: 1,
+      resumen: { enLocales: { desde: hoy, total: 250000, n: 1, porLocal: { 'Violeta Parra': 250000, 'Gabriela Mistral': 0 } }, porRetirar: 250000, porRetirarLocal: { 'Violeta Parra': 250000 }, nRetirar: 1, porDepositar: 115000, nDepositar: 1,
         antiguoRetirar: 0, antiguoDepositar: 2, depositadoMes: 280000, diferenciaMes: 0, alertas: 1 } };
     const remuneraciones = { aportePct: 7, filas: [], porConfirmar: [['Leonel Gutierrez', '2026-10', 'VISTO'], ['Damaris Alvarado', '2026-10', 'PENDIENTE']],
       confirmados: [['Leidy Hernandez', '2026-10', hoy]] };

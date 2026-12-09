@@ -436,6 +436,7 @@
   .franja b { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--black); }
   .franja em { display: block; font-style: normal; font-size: 12px; color: var(--mute); margin-top: 2px; }
   .franja .alerta em { color: var(--red); font-weight: 700; }
+  .franja .ef-local em { color: var(--red); font-weight: 700; }
   /* Operación de hoy (solo dashboard): una tarjeta por local, filas compartidas */
   .opHoy { margin-top: 12px; }
   .op-cab { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
@@ -537,8 +538,7 @@
       <div class="saludo-dia hidden" id="saludoDia" role="status"><button type="button" class="cerrar" id="sdCerrar" aria-label="Cerrar mensaje">✕</button><b id="sdTit"></b><p id="sdTxt"></p></div>
       <div class="local-pick" id="localPick" role="group" aria-label="Local"></div>
       <div class="franja hidden" id="franjaEfec" aria-label="Efectivo">
-        <div id="fRetirar"><small>💵 Por retirar en locales</small><b>$0</b><em></em></div>
-        <div id="fDepositar"><small>👜 Por depositar</small><b>$0</b><em></em></div>
+
       </div>
       <div class="franja hidden" id="franjaProv" aria-label="Facturas de proveedores" title="Ver facturas por pagar">
         <div id="fVencido"><small>🧾 Facturas vencidas</small><b>$0</b><em></em></div>
@@ -793,7 +793,7 @@
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V82';
+  const VERSION_APP = 'V85';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -1451,13 +1451,10 @@
     const r = ef.resumen, n = r.nRetirar + r.nDepositar;
     $('badgeEfec').textContent = n; $('badgeEfec').classList.toggle('hidden', !n);
     $('subEfec').textContent = n ? `${r.nRetirar} por retirar · ${r.nDepositar} por depositar` : 'Todo al día';
-    $('fRetirar').querySelector('b').textContent = pesos(r.porRetirar);
-    $('fRetirar').querySelector('em').textContent = r.nRetirar
-      ? Object.entries(r.porRetirarLocal).map(([l, m]) => `${l}: ${pesos(m)}`).join(' · ') : 'Nada pendiente';
-    $('fDepositar').querySelector('b').textContent = pesos(r.porDepositar);
-    $('fDepositar').querySelector('em').textContent = r.nDepositar ? `El más antiguo: ${r.antiguoDepositar === 0 ? 'hoy' : 'hace ' + r.antiguoDepositar + ' día(s)'}` : 'Nada pendiente';
-    $('fRetirar').classList.toggle('alerta', r.nRetirar > 0 && r.antiguoRetirar >= (ef.alertaDias || 2));
-    $('fDepositar').classList.toggle('alerta', r.nDepositar > 0 && r.antiguoDepositar >= (ef.alertaDias || 2));
+    // V85 · Efectivo en locales: una tarjeta por local (retiros de los cierres desde el 9-dic, aún sin retirar); en rojo, la suma de los locales
+    const el = r.enLocales || { total: 0, porLocal: {} };
+    franja.innerHTML = Object.entries(el.porLocal).map(([l, m]) =>
+      `<div class="ef-local"><small>💵 Efectivo en ${esc(l)}</small><b>${pesos(m)}</b><em>Total locales: ${pesos(el.total)}</em></div>`).join('');
   }
 
   const EF = { datos: null, tab: 'retirar', foto: null, fotoGasto: null, tocado: false };
