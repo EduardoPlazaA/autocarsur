@@ -145,6 +145,9 @@
   .pago-arch img { display: block; max-height: 120px; max-width: 220px; margin-bottom: 4px; border-radius: 6px; }
   .pago-btn { background: var(--black, #111); color: #fff; border: 0; border-radius: 10px; padding: 11px 16px; font-weight: 700; cursor: pointer; }
   .pago-btn:disabled { opacity: .5; cursor: default; } .pago-btn.si { background: var(--red); }
+  .turno button.cl-dia { border: 0; font: inherit; cursor: pointer; padding: 6px 10px; border-radius: 8px; font-weight: 600; font-size: 13px; }
+  .turno button.cl-dia small { color: var(--mute); font-weight: 500; margin-left: 4px; }
+  .turno button.cl-dia:hover { outline: 2px solid var(--amber); }
   .pago-msg { font-size: 13px; font-weight: 600; } .pago-msg.err { color: var(--red); }
   input.pg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 6px; cursor: pointer; }
   /* Clientes › Detalle por día */
@@ -1356,12 +1359,94 @@ function tabCaja(r) {
       <td class="r num">${c.bicom == null ? '—' : `<span class="chip ${Math.abs(c.dif) > R.tolerancia ? 'down' : 'neu'}">${c.dif > 0 ? '+' : ''}${clp(c.dif)}</span>`}</td>
       <td class="r num">${clp(c.saldo)}</td><td class="r num">${c.ppto ? pct(c.ventas / c.ppto, 0) : '—'}</td><td class="r num">${ent(c.visitas)}</td>
       <td class="r num">${c.visitas ? pct((c.visitas - c.sinCompra) / c.visitas, 0) : '—'}</td>
-      <td>${c.ubic === 'EN LOCAL' ? '<span class="chip up">En local</span>' : `<span class="chip warn">${esc(c.ubic || '—')}</span>`}</td>
+      <td>${c.ubic === 'EN LOCAL' ? '<span class="chip up">En local</span>' : c.ubic === 'DASHBOARD' ? '<span class="chip neu">Dashboard</span>' : `<span class="chip warn">${esc(c.ubic || '—')}</span>`}</td>
       <td class="obs">${esc(c.obs)}${c.corr ? `<br><span class="chip warn" title="${esc(c.corr)}">Corregido</span> <small style="color:var(--mute)">${esc(c.corr)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vacio">Sin cierres en el período</p>'}</div>`;
-  if (sin.length) html += `<div class="card"><h3>Días con ventas y sin cierre</h3><div class="sub">Desde que se usa la app</div>
-    <div class="turno">${sin.map(([f, l]) => `<span style="background:var(--amber-tint);color:var(--amber)">${DIAS[dsem(f)]} ${fCorta(f)}<small>${esc(l)}</small></span>`).join('')}</div></div>`;
+  const cierra = !!(R.permisos && R.permisos.cierraLocal);
+  if (sin.length) html += `<div class="card"><h3>Días con ventas y sin cierre</h3><div class="sub">Desde que se usa la app${cierra ? ' · toca un día para cerrarlo tú' : ''}</div>
+    <div class="turno">${sin.map(([f, l]) => cierra
+      ? `<button type="button" class="cl-dia" data-cl="${f}|${esc(l)}" style="background:var(--amber-tint);color:var(--amber)">${DIAS[dsem(f)]} ${fCorta(f)}<small>${esc(l)}</small></button>`
+      : `<span style="background:var(--amber-tint);color:var(--amber)">${DIAS[dsem(f)]} ${fCorta(f)}<small>${esc(l)}</small></span>`).join('')}</div></div>`;
+  if (cierra) html += cardCierreDash();
   $('contenido').innerHTML = html;
   activarFotosGasto();
+  if (cierra) activarCierreDash();
+}
+
+/* ═══════════════ Caja y cierres › Cerrar un local (V84 · Felipe y Eduardo) ═══════════════
+   Para el día que nadie cerró: mismos datos que el cierre de la app, sin GPS. Muestra lo que dice Bicom como ayuda. */
+function cardCierreDash() {
+  const R = E.R, locs = R.locales || [];
+  return `<div class="card" id="clCard" style="margin-top:14px"><h3>Cerrar un local</h3>
+    <div class="sub">Cuando nadie hizo el cierre. Queda como cualquier cierre (cuadre, retiro pendiente, gastos y visitas), marcado "Dashboard" y con tu motivo.</div>
+    <div class="pago-box" style="border-top:0;padding-top:4px">
+      <div class="pago-fila">
+        <label>Día <input type="date" id="clF" max="${R.hoy}" min="${sumar(R.hoy, -31)}" value="${sumar(R.hoy, -1)}"></label>
+        <label>Local <select id="clL">${locs.map(l => `<option>${esc(l)}</option>`).join('')}</select></label>
+      </div>
+      <div class="sub" id="clAyuda"></div>
+      <div class="pago-fila">
+        <label>Ventas del día $ <input type="number" min="0" step="1" inputmode="numeric" id="clV" style="width:120px"></label>
+        <label>Retiro de efectivo $ <input type="number" min="0" step="1" inputmode="numeric" id="clR" value="0" style="width:110px"></label>
+        <label>Gastos en efectivo $ <input type="number" min="0" step="1" inputmode="numeric" id="clG" value="0" style="width:100px"></label>
+        <input type="text" id="clGD" maxlength="300" placeholder="En qué se gastó" style="flex:1;min-width:160px;display:none">
+      </div>
+      <div class="pago-fila">
+        <label>Saldo en caja $ <input type="number" min="0" step="1" inputmode="numeric" id="clS" style="width:120px"></label>
+        <label>Visitas <input type="number" min="0" step="1" inputmode="numeric" id="clVi" value="0" style="width:80px"></label>
+        <label>Con compra <input type="number" min="0" step="1" inputmode="numeric" id="clVc" value="0" style="width:80px"></label>
+      </div>
+      <div class="pago-fila">
+        <input type="text" id="clM" maxlength="300" placeholder="Motivo (ej.: Leandro no hizo el cierre; conté la caja el 9/12)" style="flex:1;min-width:240px">
+        <button type="button" class="pago-btn" id="clOk">Registrar cierre</button>
+      </div>
+      <div class="pago-msg" id="clMsg" aria-live="polite"></div>
+    </div></div>`;
+}
+/* Ayuda para el día y local elegidos: venta y efectivo según Bicom, y el saldo que debería quedar en la caja
+   (saldo del cierre anterior + efectivo cobrado desde entonces − gastos − retiro), igual que el cuadre de caja. */
+function ayudaCierreDash(f, l, gastos, retiro) {
+  const R = E.R, b = (R.diario[f] || {})[l], efB = efectivoBicom();
+  const ant = R.cierres.filter(c => c.l === l && c.f < f).sort((a, x) => (a.f < x.f ? 1 : -1))[0];
+  let ef = 0; if (ant) for (let k = sumar(ant.f, 1); k <= f; k = sumar(k, 1)) ef += efB[k + '|' + l] || 0;
+  return { venta: b ? Math.round(b.b) : null, efectivo: Math.round(efB[f + '|' + l] || 0), ant, esperado: ant ? Math.round(ant.saldo + ef - gastos - retiro) : null };
+}
+function activarCierreDash() {
+  const msg = $('clMsg'), aviso = (t, err) => { msg.textContent = t; msg.classList.toggle('err', !!err); };
+  const num = id => $(id).value.trim(), ayuda = () => {
+    const f = $('clF').value, l = $('clL').value, a = ayudaCierreDash(f, l, +num('clG') || 0, +num('clR') || 0);
+    const hecho = R => R.cierres.some(c => c.f === f && c.l === l);
+    $('clGD').style.display = +num('clG') > 0 ? '' : 'none';
+    $('clAyuda').innerHTML = hecho(E.R) ? `<span class="chip warn">${esc(l)} ya tiene cierre ese día</span>`
+      : `Bicom ese día: venta ${a.venta == null ? '—' : `<b>${clp(a.venta)}</b>`}${a.venta ? ` <button type="button" class="dcli-ed" id="clUsar">Usar</button>` : ''} · efectivo cobrado ${clp(a.efectivo)}`
+        + (a.ant ? ` · saldo que debería quedar en caja: <b>${clp(a.esperado)}</b> <small>(cierre anterior ${fCorta(a.ant.f)}: ${clp(a.ant.saldo)})</small>` : '');
+    if ($('clUsar')) $('clUsar').onclick = () => { $('clV').value = a.venta; };
+  };
+  ['clF', 'clL', 'clG', 'clR'].forEach(id => $(id).addEventListener('input', ayuda));
+  $('clL').addEventListener('change', ayuda);
+  document.querySelectorAll('[data-cl]').forEach(b => b.onclick = () => {
+    const [f, l] = b.dataset.cl.split('|'); $('clF').value = f; $('clL').value = l; ayuda(); aviso('');
+    $('clCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('clV').focus();
+  });
+  ayuda();
+  $('clOk').onclick = async () => {
+    const d = { fecha: $('clF').value, local: $('clL').value, ventasDia: num('clV'), retiroEfectivo: num('clR'), saldoCaja: num('clS'),
+      gastosEfectivo: num('clG') || '0', detalleGastos: $('clGD').value.trim(), visitas: num('clVi') || '0', visitasConCompra: num('clVc') || '0', motivo: $('clM').value.trim() };
+    if (!d.fecha || !d.local) return aviso('Elige el día y el local.', true);
+    for (const [k, t] of [['ventasDia', 'las ventas del día'], ['retiroEfectivo', 'el retiro (0 si no hubo)'], ['saldoCaja', 'el saldo en caja']])
+      if (!/^\d+$/.test(d[k])) return aviso('Escribe ' + t + ' (número entero, sin puntos).', true);
+    if (+d.visitasConCompra > +d.visitas) return aviso('Las visitas con compra no pueden ser más que las visitas.', true);
+    if (+d.gastosEfectivo > 0 && d.detalleGastos.length < 3) return aviso('Escribe en qué se gastó el efectivo.', true);
+    if (d.motivo.length < 5) return aviso('Escribe por qué cierras tú (al menos 5 letras).', true);
+    const g = $('clOk'); g.disabled = true; aviso('Guardando…');
+    try {
+      const r = await llamar('cerrarLocalDashboard', E.sesion.token, Object.assign(d, { idEnvio: 'cld-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) }));
+      if (!r || !r.ok) { g.disabled = false; return aviso((r && r.error) || 'No se pudo guardar.', true); }
+      E.clListo = r.mensaje;
+      await revalidar(true); // tabla de cierres, cuadre y días sin cierre con el cierre nuevo
+      if (E.clListo && $('clMsg')) { $('clMsg').textContent = '✓ ' + E.clListo; E.clListo = ''; }
+    } catch (e) { g.disabled = false; aviso('No se pudo guardar: ' + (e && e.message ? e.message : 'revisa tu conexión.'), true); }
+  };
+  if (E.clListo) { aviso('✓ ' + E.clListo); E.clListo = ''; }
 }
 
 /* ═══════════════ Pestaña Equipo ═══════════════ */
