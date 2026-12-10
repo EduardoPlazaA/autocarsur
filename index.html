@@ -365,7 +365,7 @@
     main > section.card { padding: 24px 28px; }
     :is(#efContenido, #pvContenido, #gaCont, #tuCont, #tuHoras, #tiCont, #listaDocs, #listaEquipo, #corrDia, .pend-lista) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; align-content: start; }
     :is(#efContenido, #pvContenido, #gaCont, #tuCont, #tuHoras, #tiCont, #listaDocs, #listaEquipo, #corrDia, .pend-lista) > * { grid-column: 1 / -1; }
-    :is(#efContenido, #pvContenido, #gaCont, #tuCont, #tuHoras, #tiCont, #listaDocs, #listaEquipo, #corrDia, .pend-lista) > :is(.mov, .tu-dia, .docb, .doc, .hx-p, .ti-sol, .pend-item) { grid-column: auto; }
+    :is(#efContenido, #pvContenido, #gaCont, #tuCont, #tuHoras, #tiCont, #listaDocs, #listaEquipo, #corrDia, .pend-lista) > :is(.mov, .tu-dia, .docb, .doc, .hx-p, .ti-sol, .pend-item, .ga-ppto) { grid-column: auto; }
     :is(#efContenido, #pvContenido) > .field:not(.row2) { grid-column: auto; }
     #gaCont > .field:not(:has(textarea)):not(:has(.chips)) { grid-column: auto; } /* Gastos: fecha y monto lado a lado; categoría, local y descripción a lo ancho */ /* formularios: un campo por columna */
     :is(#efContenido, #pvContenido) > :is(.mov, .tu-dia, .docb, .hx-p, .ti-sol) + .field { grid-column-start: 1; } /* el formulario que sigue a una lista parte en una fila nueva */
@@ -437,6 +437,11 @@
   .franja em { display: block; font-style: normal; font-size: 12px; color: var(--mute); margin-top: 2px; }
   .franja .alerta em { color: var(--red); font-weight: 700; }
   .franja .ef-local em { color: var(--red); font-weight: 700; }
+  /* V87 · Presupuesto de gastos por local (Felipe) */
+  .ga-ppto { padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
+  .ga-ppto > b { display: block; font-size: 15px; } .ga-ppto > small { display: block; color: var(--mute); font-size: 12.5px; margin-top: 2px; }
+  .ga-ppto-in { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-top: 8px; }
+  .ga-ppto-in .secondary { width: auto; margin: 0; padding-left: 18px; padding-right: 18px; }
   /* Operación de hoy (solo dashboard): una tarjeta por local, filas compartidas */
   .opHoy { margin-top: 12px; }
   .op-cab { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
@@ -745,11 +750,12 @@
   <!-- Gastos de la empresa (solo Felipe y Eduardo) -->
   <section id="v-gastos" class="card hidden">
     <button class="back" data-volver type="button">← Menú</button>
-    <h2>Gastos de la empresa</h2>
-    <p class="sub">Registra cada gasto. Los gastos en efectivo del cierre de día entran solos como "Otros gastos". Los indicadores están en el dashboard › Gastos.</p>
+    <h2 id="gaTitulo">Gastos de la empresa</h2>
+    <p class="sub" id="gaSub">Registra cada gasto. Los gastos en efectivo del cierre de día entran solos como "Otros gastos". Los indicadores están en el dashboard › Gastos.</p>
     <div class="segtab" role="tablist">
       <button type="button" data-ga="nuevo" class="on">Nuevo gasto</button>
       <button type="button" data-ga="mov">Movimientos</button>
+      <button type="button" data-ga="ppto" class="hidden" id="gaTabPpto">Presupuestos</button>
     </div>
     <div id="gaCont"><div class="empty">Cargando…</div></div>
   </section>
@@ -793,7 +799,7 @@
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V85';
+  const VERSION_APP = 'V87';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -876,7 +882,7 @@
     obtenerInicio: 'Cargando…', ingresar: 'Verificando tu PIN…', marcar: 'Registrando tu marca…',
     registrarCierre: 'Guardando el cierre…', misDocumentos: 'Cargando tus documentos…', docsEquipo: 'Cargando los documentos del equipo…', abrirDocumentoEquipo: 'Abriendo el documento…',
     abrirDocumento: 'Abriendo el documento…', confirmarDocumento: 'Registrando tu confirmación…',
-    registrarRetiro: 'Registrando el retiro…', registrarDeposito: 'Subiendo el comprobante…', registrarGastoEfectivo: 'Guardando el gasto…', registrarGasto: 'Registrando el gasto…', anularGasto: 'Anulando el gasto…', verComprobanteGasto: 'Abriendo el respaldo…',
+    registrarRetiro: 'Registrando el retiro…', registrarDeposito: 'Subiendo el comprobante…', registrarGastoEfectivo: 'Guardando el gasto…', registrarGasto: 'Registrando el gasto…', anularGasto: 'Anulando el gasto…', asignarPresupuestoGastos: 'Guardando el presupuesto…', verComprobanteGasto: 'Abriendo el respaldo…',
     obtenerMiResumen: 'Cargando tu resumen…', obtenerCorreccion: 'Cargando las marcas…', corregirMarca: 'Guardando la corrección…', corregirMasivo: 'Procesando la corrección…',
   }; // obtenerEstado, obtenerPresupuesto y obtenerEfectivo van en segundo plano: la pantalla ya muestra lo que trae el estado del día
 
@@ -1149,10 +1155,11 @@
     pintarEfectivoMenu(e.efectivo);
     pintarProvMenu(e.proveedores);
     $('tileTurnos').classList.toggle('hidden', !e.turnos);
-    $('subTurnos').textContent = e.turnos && e.turnos.edita ? 'Turnos, horas extra y atrasos' : e.turnos && e.turnos.equipo ? 'Turnos del equipo' : 'Mis turnos de la semana';
+    $('subTurnos').textContent = e.turnos && e.turnos.local ? 'Turnos de ' + e.turnos.local : e.turnos && e.turnos.edita ? 'Turnos, horas extra y atrasos' : e.turnos && e.turnos.equipo ? 'Turnos del equipo' : 'Mis turnos de la semana';
     const ti = e.tiempo, nTi = ti && ti.aprueba ? ti.pendientes : 0;
     $('tileTiempo').classList.toggle('hidden', !ti);
-    $('tileGastos').classList.toggle('hidden', !e.gastos); // solo Felipe y Eduardo
+    $('tileGastos').classList.toggle('hidden', !e.gastos); // Felipe y Eduardo; V87: la encargada, gastos generales de su local
+    $('subGastos').textContent = e.gastosLocal ? 'Gastos generales de ' + e.gastosLocal : 'Gastos de la empresa';
     $('subTiempo').textContent = ti && ti.aprueba ? (nTi ? `${nTi} solicitud(es) por aprobar` : 'Vacaciones del equipo') : S.soloLectura ? 'Calendario de vacaciones' : 'Vacaciones y días libres';
     $('badgeTiempo').textContent = nTi; $('badgeTiempo').classList.toggle('hidden', !nTi);
     pintarOperacion(e.operacion);
@@ -1687,8 +1694,45 @@
     const d = GA.datos; if (!d) return;
     if (!GA.mes) GA.mes = d.hoy.slice(0, 7);
     const c = $('gaCont');
-    c.innerHTML = GA.tab === 'nuevo' ? vistaNuevoGasto(d) : vistaMovGastos(d);
-    if (GA.tab === 'nuevo') activarNuevoGasto(d); else activarFiltrosGastos();
+    // V87 · encargada: su local y "Gastos generales locales" ya elegidos, con el presupuesto del mes arriba. Felipe: pestaña Presupuesto locales.
+    $('gaTabPpto').classList.toggle('hidden', !d.asignaPpto);
+    if (GA.tab === 'ppto' && !d.asignaPpto) { GA.tab = 'nuevo'; marcarTabGastos(); }
+    $('gaTitulo').textContent = d.local ? 'Gastos generales de ' + d.local : 'Gastos de la empresa';
+    $('gaSub').textContent = d.local ? 'Registra los gastos generales de tu local. Felipe asigna el presupuesto de cada mes.' : 'Registra cada gasto. Los gastos en efectivo del cierre de día entran solos como "Otros gastos". Los indicadores están en el dashboard › Gastos.';
+    if (d.local) { GA.catSel = d.categorias[0]; GA.locSel = d.local; GA.local = 'TODOS'; }
+    c.innerHTML = (d.local ? tarjetaPptoGastos(d) : '') + (GA.tab === 'nuevo' ? vistaNuevoGasto(d) : GA.tab === 'ppto' ? vistaPptoGastos(d) : vistaMovGastos(d));
+    if (GA.tab === 'nuevo') activarNuevoGasto(d); else if (GA.tab === 'ppto') activarPptoGastos(); else activarFiltrosGastos();
+  }
+  /* V87 · Presupuesto del mes de la encargada: asignado, gastado y lo que queda */
+  function tarjetaPptoGastos(d) {
+    const p = d.ppto || {};
+    if (p.monto === null || p.monto === undefined) return `<div class="tu-resumen ancho-total" id="gaPpto"><h3>Presupuesto de ${esc(periodoTxt(p.mes))}</h3><p class="tu-nota" style="margin:0">Felipe aún no asigna el presupuesto de este mes. Sin presupuesto no se pueden registrar gastos.</p></div>`;
+    const pct = p.monto ? Math.min(100, Math.round(p.gastado / p.monto * 100)) : 100;
+    return `<div class="tu-resumen ancho-total" id="gaPpto"><h3>Presupuesto de ${esc(periodoTxt(p.mes))}</h3>
+      <div class="fila"><span>Asignado por Felipe</span><b>${pesos(p.monto)}</b><small></small></div>
+      <div class="fila"><span>Gastado</span><b>${pesos(p.gastado)}</b><small>${pct} %</small></div>
+      <div class="fila total"><span>Disponible</span><b${p.disponible <= 0 ? ' style="color:var(--red)"' : ''}>${pesos(Math.max(0, p.disponible))}</b><small></small></div></div>`;
+  }
+  /* V87 · Felipe asigna el presupuesto de gastos generales de cada local, mes a mes */
+  function vistaPptoGastos(d) {
+    return `<p class="sub" style="margin:0 0 8px">Presupuesto mensual de "${esc(d.catLocal)}" que pueden gastar las encargadas en su local. Sin presupuesto no pueden registrar gastos.</p>`
+      + d.pptoLocales.map(m => `<div class="grupo">${esc(periodoTxt(m.mes))}${m.mes === d.hoy.slice(0, 7) ? ' · este mes' : ''}</div>` + m.locales.map(p => `
+        <div class="ga-ppto"><b>${esc(p.local)}</b><small>Gastado ${pesos(p.gastado)}${p.monto === null ? ' · sin presupuesto' : ` de ${pesos(p.monto)} · disponible ${pesos(p.disponible)}`}</small>
+          <div class="ga-ppto-in"><div class="money"><input inputmode="numeric" data-gpptoval="${esc(m.mes)}|${esc(p.local)}" value="${p.monto === null ? '' : fmtCLP.format(p.monto)}" placeholder="0" aria-label="Presupuesto ${esc(p.local)} ${esc(m.mes)}"></div>
+          <button type="button" class="secondary" data-gppto="${esc(m.mes)}|${esc(p.local)}">Guardar</button></div></div>`).join('')).join('');
+  }
+  function activarPptoGastos() {
+    document.querySelectorAll('[data-gpptoval]').forEach(i => i.addEventListener('input', () => { const v = i.value.replace(/[^\d]/g, '').slice(0, 10); i.value = v ? fmtCLP.format(+v) : ''; GA.tocado = true; }));
+    document.querySelectorAll('[data-gppto]').forEach(b => b.addEventListener('click', () => {
+      const [mes, local] = b.dataset.gppto.split('|'), inp = document.querySelector(`[data-gpptoval="${b.dataset.gppto}"]`), monto = inp.value.replace(/[^\d]/g, '');
+      if (monto === '') return modal('err', 'Falta el monto', 'Ingresa el presupuesto (0 para dejar el local sin presupuesto ese mes).', '', [{ t: 'Entendido', cls: 'dark' }]);
+      b.disabled = true;
+      api('asignarPresupuestoGastos', S.token, { mes, local, monto: +monto, idEnvio: nuevoId() }).then(r => {
+        b.disabled = false;
+        if (!r.ok) return modal('err', 'No se pudo guardar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
+        GA.datos = r; GA.tocado = false; pintarGastos(); modal('ok', 'Presupuesto guardado', r.mensaje, '', [{ t: 'Listo', cls: 'dark' }]);
+      }).catch(x => { b.disabled = false; if (!sesionError(x)) modal('err', 'No se pudo guardar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
+    }));
   }
   /* Filtro de Movimientos: mes y local */
   function filtrosGastos(d) {
@@ -1719,12 +1763,12 @@
     const hoy = d.hoy;
     return `<div class="field"><label for="gaFecha">Fecha del gasto</label><input type="date" id="gaFecha" value="${hoy}" max="${hoy}"></div>
       <div class="field"><label for="gaMonto">Monto <span class="opt">(con IVA, como se pagó)</span></label><div class="money"><input id="gaMonto" inputmode="numeric" autocomplete="off" placeholder="0"></div></div>
-      <div class="field"><label>Categoría</label><div class="chips" id="gaCats">${d.categorias.map((c, i) => `<button type="button" data-gcat="${esc(c)}"${c === GA.catSel ? ' class="on"' : ''}>${i + 1}. ${esc(c)}</button>`).join('')}</div></div>
+      <div class="field"><label>Categoría</label><div class="chips" id="gaCats">${d.categorias.map((c, i) => `<button type="button" data-gcat="${esc(c)}"${c === GA.catSel ? ' class="on"' : ''}>${d.local ? '' : i + 1 + '. '}${esc(c)}</button>`).join('')}</div></div>
       <div class="field"><label>Local</label><div class="chips" id="gaLocs">${d.locales.map(l => `<button type="button" data-glsel="${esc(l)}"${l === GA.locSel ? ' class="on"' : ''}>${esc(l)}</button>`).join('')}</div></div>
       <div class="field"><label for="gaDesc">Descripción</label><textarea id="gaDesc" maxlength="300" placeholder="Qué se pagó y a quién. Ej.: arriendo local Violeta Parra, noviembre"></textarea></div>
       <div class="field"><label>Boleta o respaldo <span class="opt">(opcional · foto o PDF)</span></label><label class="foto" id="gaCompBox"><input type="file" id="gaComp" accept="image/*,application/pdf" hidden><span>📎 Adjuntar foto o PDF</span></label></div>
       <button class="primary dark" id="gaGuardar" type="button">Registrar gasto</button>
-      <p class="tu-nota" style="margin-top:10px">Los gastos en efectivo que anotan los locales en el cierre de día aparecen solos como "${esc(d.catCierre)}".</p>`;
+      ${d.local ? '' : `<p class="tu-nota" style="margin-top:10px">Los gastos en efectivo que anotan los locales en el cierre de día aparecen solos como "${esc(d.catCierre)}".</p>`}`;
   }
   function activarNuevoGasto(d) {
     GA.comp = null;
@@ -2209,8 +2253,9 @@
   const fSem = f => new Date(f + 'T12:00:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'short' });
   function pintarTurnos() {
     const d = TU.datos, ed = d.edita, eq = ed || d.equipo; // eq: ve a todo el equipo (Esteban sin editar)
-    $('tuSub').textContent = ed ? (TU.vista === 'horas' ? 'Horas extra y atrasos del equipo, mes a mes' : 'Toca un turno o a alguien libre para cambiar solo ese día') : eq ? 'Turnos del equipo · solo lectura' : 'Tus turnos de la semana';
-    $('tuVista').classList.toggle('hidden', !ed);
+    if (d.local && TU.vista === 'horas') vistaTurnos('semana'); // V87: la encargada no ve horas extra (sigue con Felipe)
+    $('tuSub').textContent = d.local ? `Turnos de ${d.local} · toca un turno o a alguien libre para cambiar solo ese día` : ed ? (TU.vista === 'horas' ? 'Horas extra y atrasos del equipo, mes a mes' : 'Toca un turno o a alguien libre para cambiar solo ese día') : eq ? 'Turnos del equipo · solo lectura' : 'Tus turnos de la semana';
+    $('tuVista').classList.toggle('hidden', !ed || !!d.local);
     $('tuEtiqueta').textContent = `${fSem(d.desde)} al ${fSem(sumarDia(d.desde, 6))}`;
     $('tuCont').innerHTML = resumenHorasTurnos(d) + d.dias.map(dia => {
       const hoy = dia.f === d.hoy, cab = `<div class="tu-fecha">${esc(fDia(dia.f))}${hoy ? ' · hoy' : ''}${dia.feriado ? ` <span class="est venc">Feriado: ${esc(dia.feriado)}</span>` : ''}</div>`;
@@ -2221,8 +2266,8 @@
       }
       const sel = id => TU.abierto && TU.abierto.f === dia.f && TU.abierto.id === id ? ' sel' : '';
       return `<div class="tu-dia${hoy ? ' hoy' : ''}">${cab}
-        ${dia.turnos.length ? dia.turnos.map(t => `<button type="button" class="tu-p${t.cambio ? ' cambio' : ''}${sel(t.id)}" ${ed ? `data-tu="${dia.f}|${esc(t.id)}"` : 'tabindex="-1" style="cursor:default"'}><span>${esc(t.nombre)}</span><b>${t.e} a ${t.s}</b><small>${esc(t.l)}${t.cambio ? ' · cambiado' : ''}</small></button>`).join('') : '<p class="tu-nota">Nadie con turno</p>'}
-        ${dia.libres.length ? `<div class="tu-libres">Libres: ${dia.libres.map(p => `<button type="button" class="tu-libre${p.cambio ? ' cambio' : ''}${sel(p.id)}" ${ed ? `data-tu="${dia.f}|${esc(p.id)}"` : 'tabindex="-1" style="cursor:default"'}>${p.vac ? '🌴 ' : ''}${esc(p.nombre)}</button>`).join('')}</div>` : ''}
+        ${dia.turnos.length ? dia.turnos.map(t => `<button type="button" class="tu-p${t.cambio ? ' cambio' : ''}${sel(t.id)}" ${ed && !t.propio ? `data-tu="${dia.f}|${esc(t.id)}"` : 'tabindex="-1" style="cursor:default"'}><span>${esc(t.nombre)}</span><b>${t.e} a ${t.s}</b><small>${esc(t.l)}${t.cambio ? ' · cambiado' : ''}</small></button>`).join('') : '<p class="tu-nota">Nadie con turno</p>'}
+        ${dia.libres.length ? `<div class="tu-libres">Libres: ${dia.libres.map(p => `<button type="button" class="tu-libre${p.cambio ? ' cambio' : ''}${sel(p.id)}" ${ed && !p.propio ? `data-tu="${dia.f}|${esc(p.id)}"` : 'tabindex="-1" style="cursor:default"'}>${p.vac ? '🌴 ' : ''}${esc(p.nombre)}</button>`).join('')}</div>` : ''}
         ${TU.abierto && TU.abierto.f === dia.f ? editorTurno(dia) : ''}</div>`;
     }).join('');
   }
@@ -2292,7 +2337,7 @@
     TU.vista = v;
     document.querySelectorAll('#tuVista [data-tv]').forEach(b => b.classList.toggle('on', b.dataset.tv === v));
     $('tuSemana').classList.toggle('hidden', v !== 'semana'); $('tuHoras').classList.toggle('hidden', v !== 'horas');
-    if (TU.datos && TU.datos.edita) $('tuSub').textContent = v === 'horas' ? 'Horas extra y atrasos del equipo, mes a mes' : 'Toca un turno o a alguien libre para cambiar solo ese día';
+    if (TU.datos && TU.datos.edita && !TU.datos.local) $('tuSub').textContent = v === 'horas' ? 'Horas extra y atrasos del equipo, mes a mes' : 'Toca un turno o a alguien libre para cambiar solo ese día';
     if (v === 'horas') { if (HX.datos) pintarHoras(); cargarHoras(HX.mes || hoyTxt().slice(0, 7)); }
   }
   document.querySelectorAll('#tuVista [data-tv]').forEach(b => b.addEventListener('click', () => vistaTurnos(b.dataset.tv)));
