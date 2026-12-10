@@ -240,6 +240,10 @@
   input[type=date], input[type=time] { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; min-height: 52px; }
   select { -webkit-appearance: none; appearance: none; min-height: 52px; padding-right: 36px; background-repeat: no-repeat; background-position: right 12px center; background-size: 14px;
            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232C2E34' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+  /* V88: hora en formato 24 h con selectores propios (el reloj del teléfono mostraba AM/PM) */
+  .hora24 { display: flex; align-items: center; gap: 4px; border-radius: 10px; } .hora24 > span { font-weight: 800; }
+  .hora24 select { flex: 1; min-width: 0; padding: 0 22px 0 10px; background-position: right 6px center; background-size: 12px; font-variant-numeric: tabular-nums; }
+  .hora24.invalid select { border-color: var(--red); }
   #pvProv { text-align: center; text-align-last: center; padding-left: 36px; } /* mismo alto que la fecha y el nombre centrado */
   /* Mi tiempo › calendario mensual (grilla) y anual (12 meses) */
   .ti-modo { display: flex; gap: 8px; margin-bottom: 12px; }
@@ -799,7 +803,7 @@
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V87';
+  const VERSION_APP = 'V88';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -1388,6 +1392,29 @@
 
   /* ── Control de efectivo ── */
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* Hora en 24 h (V88): <input type="time"> sigue el idioma del teléfono y mostraba AM/PM; acá van dos selectores (00–23 y minutos)
+     y el valor HH:MM queda en un input oculto con el id de siempre, así el resto del código lo lee igual. */
+  const dosDig = n => String(n).padStart(2, '0');
+  function campoHora(id, valor, paso) {
+    const v = /^\d{2}:\d{2}$/.test(valor || '') ? valor : '', h = v.slice(0, 2), m = v.slice(3, 5), mins = [];
+    for (let i = 0; i < 60; i += (paso || 1)) mins.push(dosDig(i));
+    if (m && !mins.includes(m)) { mins.push(m); mins.sort(); }
+    const ops = (lista, sel) => (sel ? '' : '<option value="">--</option>') + lista.map(x => `<option${x === sel ? ' selected' : ''}>${x}</option>`).join('');
+    return `<div class="hora24"><select id="${id}H" aria-label="Hora" data-hh>${ops(Array.from({ length: 24 }, (_, i) => dosDig(i)), h)}</select><span>:</span><select aria-label="Minutos" data-mm>${ops(mins, m)}</select><input type="hidden" id="${id}" value="${v}"></div>`;
+  }
+  function ponerHora(id, v) {
+    const i = $(id); if (!i) return;
+    const c = i.closest('.hora24'), hh = c.querySelector('[data-hh]'), mm = c.querySelector('[data-mm]'), m = v.slice(3, 5);
+    if (![...mm.options].some(o => o.value === m)) mm.insertAdjacentHTML('beforeend', `<option>${m}</option>`);
+    hh.value = v.slice(0, 2); mm.value = m; i.value = v; c.classList.remove('invalid');
+  }
+  document.addEventListener('change', e => {
+    const c = e.target.closest && e.target.closest('.hora24');
+    if (!c || e.target.type === 'hidden') return;
+    const h = c.querySelector('[data-hh]').value, m = c.querySelector('[data-mm]').value, i = c.querySelector('input');
+    i.value = h && m ? h + ':' + m : ''; if (i.value) c.classList.remove('invalid');
+    i.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   const pesos = n => '$' + fmtCLP.format(Math.round(n || 0));
   const diasTxt = (d, alerta) => `<span class="dias${alerta ? ' alerta' : ''}">${d === 0 ? 'hoy' : d === 1 ? '1 día' : d + ' días'}</span>`;
   const fCorta = f => { const [a, m, d] = f.split('-'); return `${+d}/${+m}`; };
@@ -2291,7 +2318,7 @@
       <b>${esc(p.nombre)} · ${esc(fDia(dia.f))}</b>
       ${p.cambio ? `<p class="tu-nota" style="margin:0">Ya cambiado${p.motivo ? ' (' + esc(p.motivo) + ')' : ''}. Turno normal: ${p.ciclo ? `${p.ciclo[0]} a ${p.ciclo[1]} · ${esc(p.ciclo[2])}` : 'libre'}</p>` : ''}
       <div class="chips" aria-label="Horarios frecuentes">${d.horarios.map(([he, hs]) => `<button type="button" data-h="${he}|${hs}"${he === a.e && hs === a.s ? ' class="on"' : ''}>${he} a ${hs}</button>`).join('')}</div>
-      <div class="row2"><div class="field"><label for="tuE">Entrada</label><input type="time" id="tuE" value="${a.e}"></div><div class="field"><label for="tuS">Salida</label><input type="time" id="tuS" value="${a.s}"></div></div>
+      <div class="row2"><div class="field"><label for="tuEH">Entrada</label>${campoHora('tuE', a.e, 5)}</div><div class="field"><label for="tuSH">Salida</label>${campoHora('tuS', a.s, 5)}</div></div>
       <div class="chips" aria-label="Local">${d.locales.map(l => `<button type="button" data-l="${esc(l)}"${l === a.l ? ' class="on"' : ''}>${esc(l)}</button>`).join('')}</div>
       <div class="field"><label for="tuMotivo">Motivo <span class="opt">(opcional)</span></label><input id="tuMotivo" maxlength="200" autocomplete="off" placeholder="Ej.: cambio con Leo, médico, vacaciones"></div>
       <button type="button" class="primary dark" data-tuacc="CAMBIO">${t ? 'Guardar este horario' : 'Darle este turno'}</button>
@@ -2311,7 +2338,7 @@
       return;
     }
     if (!a) return;
-    if (b.dataset.h) { [a.e, a.s] = b.dataset.h.split('|'); $('tuE').value = a.e; $('tuS').value = a.s; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return; }
+    if (b.dataset.h) { [a.e, a.s] = b.dataset.h.split('|'); ponerHora('tuE', a.e); ponerHora('tuS', a.s); b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return; }
     if (b.dataset.l) { a.l = b.dataset.l; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return; }
     const acc = b.dataset.tuacc;
     if (acc === 'CERRAR') { TU.abierto = null; return pintarTurnos(); }
@@ -2957,7 +2984,7 @@
       ANULAR: `Anular la ${f.tipo === 'ENTRADA' ? 'entrada' : 'salida'} de las ${f.hora}`, NO_TRABAJO: 'Marcar como no trabajado', QUITAR_NO_TRABAJO: 'Deshacer "no trabajó"' }[f.accion];
     const motivos = MOTIVOS[f.accion === 'NO_TRABAJO' ? 'dia' : 'marca'];
     return `<div class="form-corr" id="formCorr"><h3>${esc(titulo)}</h3>
-      ${conHora ? `<div class="row2"><div class="field"><label for="fcHora">Hora</label><input type="time" id="fcHora" value="${esc(f.hora || '')}"></div>
+      ${conHora ? `<div class="row2"><div class="field"><label for="fcHoraH">Hora</label>${campoHora('fcHora', f.hora)}</div>
         <div class="field"><label for="fcLocal">Local</label><select id="fcLocal">${S.locales.map(l => `<option${l === f.local ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>` : ''}
       <div class="field"><label for="fcMotivo">Motivo</label>${f.accion === 'QUITAR_NO_TRABAJO' ? '' : `<div class="chips" id="fcMotivos">${motivos.map(m => `<button type="button" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div>`}
         <input id="fcMotivo" style="margin-top:8px" maxlength="300" placeholder="Toca un motivo o escríbelo" autocomplete="off"></div>
@@ -2980,7 +3007,7 @@
       const datos = { accion: f.accion, id: CO.persona, fecha: CO.fecha, tipo: f.tipo, ts: f.ts, motivo };
       if ($('fcHora')) {
         datos.hora = $('fcHora').value; datos.local = $('fcLocal').value;
-        if (!/^\d{2}:\d{2}$/.test(datos.hora)) { $('fcHora').classList.add('invalid'); $('fcHora').focus(); return; }
+        if (!/^\d{2}:\d{2}$/.test(datos.hora)) { $('fcHora').parentNode.classList.add('invalid'); $('fcHoraH').focus(); return; }
       }
       api('corregirMarca', S.token, datos).then(r => {
         if (!r.ok) return modal('err', 'No se guardó', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
