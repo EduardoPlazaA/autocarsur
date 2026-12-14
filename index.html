@@ -418,6 +418,37 @@
   .t-prov { background: #5A3E2B; }
   /* Gastos de la empresa (V80) */
   .t-gastos { background: #6B2D3E; }
+
+  /* V90 · Cotizador */
+  .t-cotiz { background: #1F4E5F; }
+  .co-sec { font-size: 12px; font-weight: 800; color: var(--mute); text-transform: uppercase; letter-spacing: .5px; margin: 18px 0 8px; }
+  .co-res { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 10px 2px; font: inherit; color: var(--black); }
+  .co-res small { display: block; color: var(--mute); font-size: 12px; } .co-res b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .co-mas { width: 100%; margin-top: 8px; border: 1.5px dashed var(--line); background: transparent; border-radius: 12px; padding: 10px; font: inherit; font-weight: 700; color: var(--steel); }
+  .co-item { border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 8px; background: var(--paper); }
+  .co-item .co-cod { font-size: 12px; color: var(--mute); }
+  .co-item .co-d { width: 100%; border: 0; border-bottom: 1px dashed var(--line); padding: 2px 0 4px; font: inherit; font-weight: 700; background: transparent; border-radius: 0; }
+  .co-fila { display: grid; grid-template-columns: 62px 1fr auto 34px; gap: 8px; align-items: center; margin-top: 8px; }
+  .co-fila input { padding: 9px 8px; text-align: right; font-weight: 700; width: 100%; }
+  .co-sub { font-weight: 800; text-align: right; min-width: 76px; font-variant-numeric: tabular-nums; }
+  .co-quitar { border: 0; background: var(--bg); border-radius: 8px; height: 34px; font-size: 18px; color: var(--mute); }
+  .co-ref { display: block; margin-top: 5px; font-size: 12px; color: var(--mute); } .co-ref.baja { color: var(--amber); font-weight: 700; } .co-ref.sin { color: var(--steel); font-weight: 700; }
+  .co-tot { background: var(--bg); border-radius: 12px; padding: 10px 12px; margin: 10px 0 14px; font-variant-numeric: tabular-nums; }
+  .co-tot div { display: flex; justify-content: space-between; padding: 2px 0; color: var(--steel); } .co-tot .g { font-size: 19px; font-weight: 800; color: var(--black); border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px; }
+  .co-aviso { background: var(--amber-tint); color: var(--amber); border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+  .co-como select { width: 100%; }
+  .co-card { border-bottom: 1px solid var(--line); padding: 12px 0; }
+  .co-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .co-top .monto { margin-left: auto; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .co-card > small { display: block; color: var(--mute); font-size: 12px; margin-top: 3px; }
+  .co-acc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .co-acc button { border: 0; background: var(--bg); font: inherit; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 999px; color: var(--black); }
+  .co-acc .ok { background: var(--green-tint); color: var(--green); } .co-acc .no { background: var(--red-tint); color: var(--red); } .co-acc .pdf { background: var(--black); color: #fff; }
+  .co-det { margin-top: 8px; font-size: 13px; background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+  .co-det div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; } .co-det .baja { color: var(--amber); font-weight: 700; }
+  .co-flag { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--amber-tint); color: var(--amber); margin: 5px 4px 0 0; }
+  .co-resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .co-resumen div { background: var(--bg); border-radius: 12px; padding: 8px 10px; } .co-resumen b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; } .co-resumen small { color: var(--mute); font-size: 12px; }
+  #coCont .chips { margin-bottom: 12px; } .est.env { background: #E3EEF2; color: #1F4E5F; }
   .mov.anulada .det { color: var(--mute); } .est.cie { background: var(--amber-tint); color: var(--amber); }
   #gaFiltro { margin: 0 0 10px; }
   #franjaProv { cursor: pointer; }
@@ -614,6 +645,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16v18l-3-2-3 2-2-2-2 2-3-2-3 2z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
         <span>Gastos<small id="subGastos">Gastos de la empresa</small></span>
       </button>
+      <button class="tile t-cotiz hidden" id="tileCotiz" data-accion="COTIZAR" type="button">
+        <span class="badge hidden" id="badgeCotiz">0</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg>
+        <span>Cotizar<small id="subCotiz">Cotizaciones en PDF</small></span>
+      </button>
       <button class="tile t-corr hidden" id="tileCorr" data-accion="CORREGIR" type="button">
         <span class="badge hidden" id="badgeCorr">0</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9 2h6"/></svg>
@@ -764,6 +800,19 @@
     <div id="gaCont"><div class="empty">Cargando…</div></div>
   </section>
 
+  <!-- V90 · Cotizador (todo el equipo; los permisos y topes los valida el servidor) -->
+  <section id="v-cotiz" class="card hidden">
+    <button class="back" data-volver type="button">← Menú</button>
+    <h2>Cotizaciones</h2>
+    <p class="sub" id="coSub">Arma la cotización, genera el PDF y envíalo por WhatsApp o correo.</p>
+    <div class="segtab" role="tablist">
+      <button type="button" data-co="nueva" class="on" id="coTabNueva">Nueva</button>
+      <button type="button" data-co="lista">Seguimiento</button>
+      <button type="button" data-co="aprobar" class="hidden" id="coTabAprobar">Por aprobar<span class="cuenta hidden" id="coCuenta">0</span></button>
+    </div>
+    <div id="coCont"><div class="empty">Cargando…</div></div>
+  </section>
+
   <!-- 5. Documentos -->
   <section id="v-docs" class="card hidden">
     <button class="back" data-volver type="button">← Menú</button>
@@ -803,7 +852,7 @@
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V89';
+  const VERSION_APP = 'V90';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -887,6 +936,7 @@
     registrarCierre: 'Guardando el cierre…', misDocumentos: 'Cargando tus documentos…', docsEquipo: 'Cargando los documentos del equipo…', abrirDocumentoEquipo: 'Abriendo el documento…',
     abrirDocumento: 'Abriendo el documento…', confirmarDocumento: 'Registrando tu confirmación…',
     registrarRetiro: 'Registrando el retiro…', registrarDeposito: 'Subiendo el comprobante…', registrarGastoEfectivo: 'Guardando el gasto…', registrarGasto: 'Registrando el gasto…', anularGasto: 'Anulando el gasto…', asignarPresupuestoGastos: 'Guardando el presupuesto…', verComprobanteGasto: 'Abriendo el respaldo…',
+    crearCotizacion: 'Generando la cotización…', pdfCotizacion: 'Preparando el PDF…', aprobarCotizacion: 'Guardando la aprobación…', cambiarEstadoCotizacion: 'Guardando…',
     obtenerMiResumen: 'Cargando tu resumen…', obtenerCorreccion: 'Cargando las marcas…', corregirMarca: 'Guardando la corrección…', corregirMasivo: 'Procesando la corrección…',
   }; // obtenerEstado, obtenerPresupuesto y obtenerEfectivo van en segundo plano: la pantalla ya muestra lo que trae el estado del día
 
@@ -955,7 +1005,7 @@
   function ver(id) {
     if (recargarEnMenu && id === 'v-menu') { location.reload(); return; }
     document.body.classList.toggle('en-menu', id === 'v-menu'); // diseño de escritorio solo en el inicio
-    ['v-nombres', 'v-pin', 'v-menu', 'v-cierre', 'v-docs', 'v-efectivo', 'v-prov', 'v-corr', 'v-res', 'v-turnos', 'v-tiempo', 'v-mipin', 'v-gastos'].forEach(v => $(v).classList.toggle('hidden', v !== id));
+    ['v-nombres', 'v-pin', 'v-menu', 'v-cierre', 'v-docs', 'v-efectivo', 'v-prov', 'v-corr', 'v-res', 'v-turnos', 'v-tiempo', 'v-mipin', 'v-gastos', 'v-cotiz'].forEach(v => $(v).classList.toggle('hidden', v !== id));
     window.scrollTo(0, 0);
   }
   document.querySelectorAll('[data-volver]').forEach(b => b.addEventListener('click', () => { ver('v-menu'); refrescarEstado(); }));
@@ -1164,6 +1214,7 @@
     $('tileTiempo').classList.toggle('hidden', !ti);
     $('tileGastos').classList.toggle('hidden', !e.gastos); // Felipe y Eduardo; V87: la encargada, gastos generales de su local
     $('subGastos').textContent = e.gastosLocal ? 'Gastos generales de ' + e.gastosLocal : 'Gastos de la empresa';
+    $('tileCotiz').classList.toggle('hidden', !e.cotiza); actualizarMenuCotiz({ porAprobar: e.cotizAprobar }); // V90
     $('subTiempo').textContent = ti && ti.aprueba ? (nTi ? `${nTi} solicitud(es) por aprobar` : 'Vacaciones del equipo') : S.soloLectura ? 'Calendario de vacaciones' : 'Vacaciones y días libres';
     $('badgeTiempo').textContent = nTi; $('badgeTiempo').classList.toggle('hidden', !nTi);
     pintarOperacion(e.operacion);
@@ -1217,6 +1268,7 @@
     else if (a === 'EFECTIVO') abrirEfectivo();
     else if (a === 'PROVEEDORES') abrirProv();
     else if (a === 'GASTOS') abrirGastos();
+    else if (a === 'COTIZAR') abrirCotiz();
     else if (a === 'TURNOS') abrirTurnos();
     else if (a === 'TIEMPO') abrirTiempo();
     else if (a === 'CORREGIR') abrirCorr();
@@ -1707,6 +1759,237 @@
       if (primera || (!PV.tocado && !$('v-prov').classList.contains('hidden'))) pintarProv();
     }).catch(e => { if (!sesionError(e)) $('pvContenido').innerHTML = '<div class="empty">' + textoRed('No se pudo cargar. Revisa tu conexión.') + '</div>'; });
   }
+  /* ── V90 · Cotizador ──
+     El precio sugerido viene de Bicom; el servidor lo vuelve a poner y calcula el descuento (lo de aquí es solo para mostrar).
+     cotización: {folio, fecha, vence, local, vendedor, cliente, telefono, items: [{c, d, q, p, s}], total, totalSug, descMax, bajo, sinRef,
+                  estado, estadoVer, nivel, aprobadoPor, motivo, boleta, notas, aprueba, cambia} */
+  const CZ = { tab: 'nueva', como: '', datos: null, items: [], local: '', cliente: { nombre: '', telefono: '', rut: '', correo: '' }, notas: '', filtro: 'ABIERTAS', busca: 0, res: [], abierta: '' };
+  const CZ_EST = { POR_APROBAR: ['Por aprobar', 'pend'], RECHAZADA: ['Rechazada', 'rech'], ENVIADA: ['Enviada', 'env'], ACEPTADA: ['Aceptada', 'ok'], VENDIDA: ['Vendida', 'ok'], PERDIDA: ['Perdida', 'anul'], VENCIDA: ['Vencida', 'venc'] };
+  function abrirCotiz(tab) {
+    ver('v-cotiz'); if (tab) CZ.tab = tab; marcarTabCotiz();
+    if (CZ.datos) pintarCotiz(); else $('coCont').innerHTML = '<div class="empty">Cargando…</div>';
+    servidor('obtenerCotizaciones', S.token, CZ.como).then(r => { const primera = !CZ.datos; CZ.datos = r; if (!CZ.local) CZ.local = r.local; if (primera || CZ.tab !== 'nueva') pintarCotiz(); else pintarTabsCotiz(); })
+      .catch(e => { if (!sesionError(e)) $('coCont').innerHTML = '<div class="empty">' + textoRed('No se pudo cargar. Revisa tu conexión.') + '</div>'; });
+  }
+  function marcarTabCotiz() { document.querySelectorAll('[data-co]').forEach(x => x.classList.toggle('on', x.dataset.co === CZ.tab)); }
+  document.querySelectorAll('[data-co]').forEach(b => b.addEventListener('click', () => { CZ.tab = b.dataset.co; marcarTabCotiz(); if (CZ.datos) pintarCotiz(); }));
+  function pintarTabsCotiz() {
+    const d = CZ.datos, n = d.porAprobar || 0;
+    $('coTabNueva').classList.toggle('hidden', !!d.soloLectura);
+    $('coTabAprobar').classList.toggle('hidden', !(d.admin || d.encargada));
+    $('coCuenta').textContent = n; $('coCuenta').classList.toggle('hidden', !n);
+    if (d.soloLectura && CZ.tab === 'nueva') { CZ.tab = 'lista'; marcarTabCotiz(); }
+    if (CZ.tab === 'aprobar' && !(d.admin || d.encargada)) { CZ.tab = 'lista'; marcarTabCotiz(); }
+  }
+  function pintarCotiz() {
+    const d = CZ.datos; if (!d) return;
+    pintarTabsCotiz();
+    const c = $('coCont');
+    if (CZ.tab === 'nueva') { c.innerHTML = barraComoCotiz(d) + vistaNuevaCotiz(d); activarNuevaCotiz(d); pintarItemsCotiz(); }
+    else c.innerHTML = barraComoCotiz(d) + (CZ.tab === 'aprobar' ? vistaAprobarCotiz(d) : vistaListaCotiz(d));
+    if (d.viendoComo) c.querySelectorAll('#coGenerar, [data-coapr]').forEach(b => { b.disabled = true; b.title = 'Vista de revisión'; });
+  }
+  /* Ver como (Felipe y Eduardo): la pantalla tal como la ve cada persona, solo para revisar */
+  function barraComoCotiz(d) {
+    const eq = d.equipo || []; if (!eq.length && !d.viendoComo) return '';
+    const v = d.viendoComo;
+    return `<div class="field co-como"><label for="coComo">Ver como</label><select id="coComo"><option value="">Yo (todo)</option>${eq.map(p => `<option value="${esc(p.id)}"${v && v.id === p.id ? ' selected' : ''}>${esc(p.nombre)} · ${esc(p.rol)}</option>`).join('')}</select></div>`
+      + (v ? `<div class="co-aviso">Estás viendo lo que ve <b>${esc(v.nombre)}</b> (${esc(v.rol)}). Es solo para revisar: aquí no se genera, aprueba ni cambia nada.</div>` : '');
+  }
+  $('coCont').addEventListener('change', e => { if (e.target.id !== 'coComo') return; CZ.como = e.target.value; CZ.local = ''; CZ.abierta = ''; CZ.datos = null; abrirCotiz(); });
+  const coDesc = x => (x.s && x.p < x.s ? Math.round((x.s - x.p) / x.s * 1000) / 10 : 0);
+  /* Nueva cotización */
+  function vistaNuevaCotiz(d) {
+    const cl = CZ.cliente;
+    return (d.locales.length > 1 ? `<div class="field"><label>Local</label><div class="chips" id="coLocs">${d.locales.map(l => `<button type="button" data-coloc="${esc(l)}"${l === CZ.local ? ' class="on"' : ''}>${esc(l)}</button>`).join('')}</div></div>` : '')
+      + `<div class="co-sec">Cliente</div>
+      <div class="field"><label for="coNombre">Nombre</label><input id="coNombre" maxlength="80" autocomplete="off" value="${esc(cl.nombre)}" placeholder="Nombre y apellido"></div>
+      <div class="field"><label for="coTel">Teléfono <span class="opt">(WhatsApp)</span></label><input id="coTel" inputmode="tel" maxlength="15" autocomplete="off" value="${esc(cl.telefono)}" placeholder="9 1234 5678"></div>
+      <div class="field"><label for="coRut">RUT <span class="opt">(opcional)</span></label><input id="coRut" maxlength="14" autocomplete="off" value="${esc(cl.rut)}" placeholder="12.345.678-9"></div>
+      <div class="field"><label for="coCorreo">Correo <span class="opt">(opcional)</span></label><input id="coCorreo" type="email" maxlength="80" autocomplete="off" value="${esc(cl.correo)}" placeholder="cliente@correo.cl"></div>
+      <div class="co-sec">Productos</div>
+      <div class="field" style="margin-bottom:0"><input id="coBuscar" type="search" autocomplete="off" placeholder="Buscar en Bicom por código o nombre"></div>
+      <div id="coRes"></div>
+      <button type="button" class="co-mas" id="coLibre">+ Producto que no está en Bicom</button>
+      <div id="coItems" style="margin-top:12px"></div>
+      <div class="field"><label for="coNotas">Notas para el cliente <span class="opt">(opcional)</span></label><textarea id="coNotas" maxlength="300" placeholder="Ej.: incluye instalación · despacho a domicilio">${esc(CZ.notas)}</textarea></div>
+      <div id="coAviso"></div>
+      <button class="primary dark" id="coGenerar" type="button">Generar cotización</button>
+      ${d.catalogo ? `<p class="tu-nota" style="margin-top:10px">Precios de Bicom al ${esc(d.catalogo.slice(8, 10) + '/' + d.catalogo.slice(5, 7))} ${esc(d.catalogo.slice(11))}. Puedes cambiarlos; si bajas el precio, queda registrado.</p>` : '<p class="tu-nota" style="margin-top:10px">El catálogo de Bicom aún no está cargado: agrega los productos a mano.</p>'}`;
+  }
+  function activarNuevaCotiz(d) {
+    const locs = $('coLocs');
+    if (locs) locs.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { CZ.local = b.dataset.coloc; locs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
+    [['coNombre', 'nombre'], ['coTel', 'telefono'], ['coRut', 'rut'], ['coCorreo', 'correo']].forEach(([id, k]) => $(id).addEventListener('input', e => { CZ.cliente[k] = e.target.value; }));
+    $('coNotas').addEventListener('input', e => { CZ.notas = e.target.value; });
+    let t = null;
+    $('coBuscar').addEventListener('input', e => { clearTimeout(t); const q = e.target.value.trim(); if (q.length < 2) { CZ.res = []; pintarResCotiz(); return; } t = setTimeout(() => buscarCotiz(q), 400); });
+    $('coLibre').addEventListener('click', () => { CZ.items.push({ c: '', d: '', q: 1, p: 0, s: 0 }); pintarItemsCotiz(); const ins = document.querySelectorAll('#coItems .co-d'); if (ins.length) ins[ins.length - 1].focus(); });
+    $('coGenerar').addEventListener('click', generarCotiz);
+  }
+  function buscarCotiz(q) {
+    const n = ++CZ.busca;
+    $('coRes').innerHTML = '<div class="empty" style="padding:10px">Buscando…</div>';
+    servidorSinBarra('buscarProductosCotiz', S.token, q).then(r => { if (n !== CZ.busca) return; CZ.res = r.productos || []; pintarResCotiz(q); })
+      .catch(e => { if (n === CZ.busca && !sesionError(e)) $('coRes').innerHTML = '<div class="empty" style="padding:10px">' + textoRed('No se pudo buscar. Revisa tu conexión.') + '</div>'; });
+  }
+  function pintarResCotiz(q) {
+    const r = $('coRes'); if (!r) return;
+    if (!CZ.res.length) { r.innerHTML = q ? '<div class="empty" style="padding:10px">Sin resultados en Bicom. Puedes agregarlo como producto nuevo.</div>' : ''; return; }
+    r.innerHTML = CZ.res.map((p, i) => `<button type="button" class="co-res" data-cores="${i}"><span>${esc(p.d)}<small>${esc(p.c)} · stock ${p.st}</small></span><b>${p.p ? pesos(p.p) : 'Sin precio'}</b></button>`).join('');
+    r.querySelectorAll('[data-cores]').forEach(b => b.addEventListener('click', () => {
+      const p = CZ.res[+b.dataset.cores], ya = CZ.items.find(x => x.c && x.c === p.c);
+      if (ya) ya.q++; else CZ.items.push({ c: p.c, d: p.d, q: 1, p: p.p, s: p.p });
+      CZ.res = []; $('coBuscar').value = ''; r.innerHTML = ''; pintarItemsCotiz();
+    }));
+  }
+  function pintarItemsCotiz() {
+    const box = $('coItems'); if (!box) return;
+    box.innerHTML = CZ.items.map((x, i) => `<div class="co-item" data-coi="${i}">
+      ${x.c ? `<div class="co-cod">${esc(x.c)}</div>` : '<div class="co-cod">Producto nuevo (sin precio de Bicom)</div>'}
+      <input class="co-d" data-f="d" maxlength="120" value="${esc(x.d)}" placeholder="Descripción del producto o servicio">
+      <div class="co-fila"><input data-f="q" inputmode="numeric" value="${x.q}" aria-label="Cantidad"><div class="money"><input data-f="p" inputmode="numeric" value="${x.p ? fmtCLP.format(x.p) : ''}" placeholder="Precio" aria-label="Precio unitario con IVA"></div>
+        <span class="co-sub" data-sub>${pesos(x.p * x.q)}</span><button type="button" class="co-quitar" data-quitar aria-label="Quitar">×</button></div>
+      <span class="co-ref" data-ref></span></div>`).join('');
+    box.querySelectorAll('.co-item').forEach(el => {
+      const x = CZ.items[+el.dataset.coi];
+      el.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
+        const f = inp.dataset.f;
+        if (f === 'd') x.d = inp.value;
+        else { const v = inp.value.replace(/[^\d]/g, ''); if (f === 'q') { x.q = Math.min(9999, +v || 0); inp.value = v; } else { x.p = +v || 0; inp.value = v ? fmtCLP.format(+v) : ''; } el.querySelector('[data-sub]').textContent = pesos(x.p * x.q); refItemCotiz(el, x); totalesCotiz(); }
+      }));
+      el.querySelector('[data-quitar]').addEventListener('click', () => { CZ.items.splice(+el.dataset.coi, 1); pintarItemsCotiz(); });
+      refItemCotiz(el, x);
+    });
+    totalesCotiz();
+  }
+  function refItemCotiz(el, x) {
+    const r = el.querySelector('[data-ref]'), dsc = coDesc(x);
+    r.className = 'co-ref' + (dsc ? ' baja' : !x.s ? ' sin' : '');
+    r.textContent = !x.s ? (x.c ? 'Sin precio en Bicom: queda registrado como precio libre' : 'Sin precio de referencia: queda registrado') : dsc ? `Precio Bicom ${pesos(x.s)} · ${String(dsc).replace('.', ',')}% de descuento` : `Precio Bicom ${pesos(x.s)}`;
+  }
+  function totalesCotiz() {
+    const box = $('coItems'), d = CZ.datos; if (!box || !d) return;
+    const total = CZ.items.reduce((t, x) => t + x.p * x.q, 0), neto = Math.round(total / 1.19), dmax = CZ.items.reduce((m, x) => Math.max(m, coDesc(x)), 0);
+    let tot = box.querySelector('.co-tot');
+    if (!tot) { tot = document.createElement('div'); tot.className = 'co-tot'; box.appendChild(tot); }
+    tot.innerHTML = CZ.items.length ? `<div><span>Neto</span><span>${pesos(neto)}</span></div><div><span>IVA (19%)</span><span>${pesos(total - neto)}</span></div><div class="g"><span>Total</span><span>${pesos(total)}</span></div>` : '<div><span>Aún no hay productos</span></div>';
+    const quien = !d.encargada && !d.admin && dmax <= d.topeEncargada ? 'la encargada del local o Felipe' : 'Felipe';
+    $('coAviso').innerHTML = dmax > d.tope ? `<div class="co-aviso">El descuento más alto es ${String(dmax).replace('.', ',')}% y tu tope es ${d.tope}%. La cotización quedará esperando la aprobación de ${quien}; el PDF sale cuando la aprueben.</div>` : '';
+  }
+  function generarCotiz() {
+    const cl = CZ.cliente, total = CZ.items.reduce((t, x) => t + x.p * x.q, 0);
+    const malo = CZ.items.findIndex(x => x.d.trim().length < 2 || !x.q || !x.p);
+    const falta = !CZ.local ? 'Elige el local.' : cl.nombre.trim().length < 3 ? 'Escribe el nombre del cliente.' : cl.telefono.replace(/\D/g, '').length < 8 ? 'Escribe el teléfono del cliente (para enviarle la cotización y hacer el seguimiento).'
+      : !CZ.items.length ? 'Agrega al menos un producto.' : malo >= 0 ? `Revisa el producto ${malo + 1}: falta la descripción, la cantidad o el precio.` : '';
+    if (falta) return modal('err', 'Falta un dato', falta, '', [{ t: 'Entendido', cls: 'dark' }]);
+    const id = nuevoId();
+    modal('ask', '¿Generar la cotización?', `${cl.nombre.trim()} · ${CZ.items.length} producto(s) · ${pesos(total)} con IVA`, `Local ${CZ.local}. Vigencia ${CZ.datos.vigencia} días.`, [
+      { t: 'Sí, generar', cls: 'dark', fn: () => api('crearCotizacion', S.token, { local: CZ.local, cliente: cl, items: CZ.items.map(x => ({ c: x.c, d: x.d.trim(), q: x.q, p: x.p })), notas: CZ.notas, idEnvio: id }).then(r => {
+        if (!r.ok) return modal('err', 'No se pudo generar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
+        CZ.datos = r; CZ.items = []; CZ.cliente = { nombre: '', telefono: '', rut: '', correo: '' }; CZ.notas = ''; CZ.res = [];
+        actualizarMenuCotiz(r); pintarCotiz();
+        if (r.base64) return modalPdfCotiz(r, '¡Cotización lista!');
+        modal(r.errorPdf ? 'err' : 'ok', r.errorPdf ? 'Cotización guardada' : 'Queda por aprobar', r.errorPdf || r.mensaje, '', [{ t: 'Entendido', cls: 'dark' }, { t: 'Ver seguimiento', sec: true, fn: () => { CZ.tab = 'lista'; marcarTabCotiz(); pintarCotiz(); } }]);
+      }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo generar', textoRed('Sin conexión. Tus datos siguen en el formulario: intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); }) },
+      { t: 'Revisar', sec: true },
+    ]);
+  }
+  /* PDF: compartir (WhatsApp, correo…) necesita un toque de la persona, por eso se ofrece en un aviso con botones */
+  function archivoCotiz(r) { const bin = atob(r.base64), b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return new File([b], r.nombre, { type: 'application/pdf' }); }
+  function descargarCotiz(r) { const url = URL.createObjectURL(archivoCotiz(r)), a = document.createElement('a'); a.href = url; a.download = r.nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5 * 60000); }
+  function compartirCotiz(r) {
+    const f = archivoCotiz(r);
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: 'Cotización ' + r.folio, text: r.texto }).catch(() => {}); return; }
+    descargarCotiz(r); // computador: se descarga el PDF y se abre WhatsApp con el mensaje (el PDF se adjunta a mano)
+    if (r.telefono) window.open('https://wa.me/' + r.telefono + '?text=' + encodeURIComponent(r.texto), '_blank');
+  }
+  function modalPdfCotiz(r, titulo) {
+    modal('ok', titulo || 'Cotización ' + r.folio, `${r.folio} · ${r.nombre.replace(/^Cotizacion COT-\d+ - /, '').replace(/\.pdf$/, '')}`, 'Envíala por WhatsApp o correo desde el botón Compartir.', [
+      { t: 'Compartir PDF', cls: 'green', fn: () => compartirCotiz(r) }, { t: 'Descargar PDF', cls: 'dark', fn: () => descargarCotiz(r) }, { t: 'Cerrar', sec: true }]);
+  }
+  /* Seguimiento */
+  function vistaListaCotiz(d) {
+    const mes = d.hoy.slice(0, 7), delMes = d.cotizaciones.filter(c => c.fecha.slice(0, 7) === mes && c.estado !== 'POR_APROBAR' && c.estado !== 'RECHAZADA');
+    const vend = delMes.filter(c => c.estado === 'VENDIDA'), suma = l => l.reduce((t, c) => t + c.total, 0);
+    const filtros = [['ABIERTAS', 'Abiertas'], ['VENDIDA', 'Vendidas'], ['PERDIDA', 'Perdidas'], ['TODAS', 'Todas']];
+    const lista = d.cotizaciones.filter(c => CZ.filtro === 'TODAS' ? true : CZ.filtro === 'ABIERTAS' ? ['POR_APROBAR', 'ENVIADA', 'ACEPTADA', 'VENCIDA'].includes(c.estadoVer) : c.estado === CZ.filtro);
+    return `<div class="co-resumen"><div><small>Cotizado este mes</small><b>${pesos(suma(delMes))}</b><small>${delMes.length} cotización(es)</small></div>
+        <div><small>Vendido</small><b>${pesos(suma(vend))}</b><small>${vend.length} cotización(es)</small></div>
+        <div><small>Conversión</small><b>${delMes.length ? Math.round(vend.length / delMes.length * 100) : 0}%</b><small>${d.admin || d.soloLectura ? 'toda la empresa' : d.encargada ? 'de ' + esc(d.encargada) : 'tuyas'}</small></div></div>
+      <div class="chips" id="coFiltros">${filtros.map(([k, t]) => `<button type="button" data-cofil="${k}"${k === CZ.filtro ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`
+      + (lista.length ? lista.map(tarjetaCotiz).join('') : '<div class="empty">Sin cotizaciones con este filtro</div>');
+  }
+  function tarjetaCotiz(c) {
+    const [txt, cls] = CZ_EST[c.estadoVer] || [c.estadoVer, ''], d = CZ.datos, abierta = CZ.abierta === c.folio;
+    const conPdf = ['ENVIADA', 'ACEPTADA', 'VENDIDA', 'PERDIDA'].includes(c.estado), sigue = ['ENVIADA', 'ACEPTADA'].includes(c.estado) && c.cambia;
+    return `<div class="co-card"><div class="co-top"><b>${esc(c.folio)}</b><span class="est ${cls}">${txt}</span><span class="monto">${pesos(c.total)}</span></div>
+      <small>${esc(c.cliente)} · ${esc(c.telefono)} · ${fCorta(c.fecha)}${c.estado === 'ENVIADA' || c.estado === 'ACEPTADA' ? ' · vence ' + fCorta(c.vence) : ''}</small>
+      ${d.admin || d.encargada || d.soloLectura ? `<small>${esc(c.vendedor)} · ${esc(c.local)}${c.aprobadoPor ? ' · aprobó ' + esc(c.aprobadoPor) : ''}</small>` : ''}
+      ${c.bajo ? `<span class="co-flag">Bajo precio Bicom · hasta ${String(c.descMax).replace('.', ',')}%</span>` : ''}${c.sinRef ? `<span class="co-flag">${c.sinRef} sin precio Bicom</span>` : ''}
+      ${c.motivo ? `<small>${c.estado === 'RECHAZADA' ? 'Rechazo' : 'Motivo'}: ${esc(c.motivo)}</small>` : ''}${c.boleta ? `<small>Boleta N° ${esc(c.boleta)}</small>` : ''}
+      ${abierta ? detalleCotiz(c) : ''}
+      <div class="co-acc">${conPdf ? `<button type="button" class="pdf" data-copdf="${esc(c.folio)}">PDF</button>` : ''}
+        ${sigue && c.estado === 'ENVIADA' ? `<button type="button" data-coest="ACEPTADA" data-cof="${esc(c.folio)}">Aceptada</button>` : ''}
+        ${sigue ? `<button type="button" class="ok" data-coest="VENDIDA" data-cof="${esc(c.folio)}">Vendida</button><button type="button" class="no" data-coest="PERDIDA" data-cof="${esc(c.folio)}">Perdida</button>` : ''}
+        <button type="button" data-codet="${esc(c.folio)}">${abierta ? 'Ocultar' : 'Detalle'}</button></div></div>`;
+  }
+  function detalleCotiz(c) {
+    return `<div class="co-det">${c.items.map(x => { const dsc = coDesc(x); return `<div${dsc ? ' class="baja"' : ''}><span>${x.q} × ${esc(x.d)}${x.c ? ` <small style="color:var(--mute)">${esc(x.c)}</small>` : ''}</span><span>${pesos(x.p)}${x.s ? (dsc ? ` <small>(Bicom ${pesos(x.s)} · −${String(dsc).replace('.', ',')}%)</small>` : '') : ' <small>(sin precio Bicom)</small>'}</span></div>`; }).join('')}
+      ${c.notas ? `<div><span>Notas: ${esc(c.notas)}</span></div>` : ''}${c.historial ? `<div style="display:block;color:var(--mute);white-space:pre-line;font-size:12px;margin-top:4px">${esc(c.historial)}</div>` : ''}</div>`;
+  }
+  /* Por aprobar (encargadas y Felipe) */
+  function vistaAprobarCotiz(d) {
+    const l = d.cotizaciones.filter(c => c.aprueba);
+    if (!l.length) return '<div class="empty">No hay descuentos por aprobar.</div>';
+    return `<p class="sub" style="margin:0 0 6px">Revisa el precio contra el de Bicom antes de aprobar. Hasta ${d.topeEncargada}% lo aprueba la encargada; sobre eso, Felipe.</p>` + l.map(c => `<div class="co-card">
+      <div class="co-top"><b>${esc(c.folio)}</b><span class="est pend">−${String(c.descMax).replace('.', ',')}%</span><span class="monto">${pesos(c.total)}</span></div>
+      <small>${esc(c.vendedor)} · ${esc(c.local)} · ${fCorta(c.fecha)} · cliente ${esc(c.cliente)}</small>
+      <small>Total a precio Bicom ${pesos(c.totalSug)} · descuento total ${pesos(c.totalSug - c.total)}</small>
+      ${detalleCotiz(Object.assign({}, c, { historial: '' }))}
+      <div class="co-acc"><button type="button" class="ok" data-coapr="1" data-cof="${esc(c.folio)}">Aprobar</button><button type="button" class="no" data-coapr="0" data-cof="${esc(c.folio)}">Rechazar</button></div></div>`).join('');
+  }
+  $('coCont').addEventListener('click', e => {
+    const fil = e.target.closest('[data-cofil]'); if (fil) { CZ.filtro = fil.dataset.cofil; return pintarCotiz(); }
+    const det = e.target.closest('[data-codet]'); if (det) { CZ.abierta = CZ.abierta === det.dataset.codet ? '' : det.dataset.codet; return pintarCotiz(); }
+    const pdf = e.target.closest('[data-copdf]');
+    if (pdf) return api('pdfCotizacion', S.token, pdf.dataset.copdf).then(r => { if (!r.ok) return modal('err', 'No se pudo abrir', r.error, '', [{ t: 'Entendido', cls: 'dark' }]); modalPdfCotiz(r); })
+      .catch(x => { if (!sesionError(x)) modal('err', 'No se pudo abrir', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
+    const est = e.target.closest('[data-coest]'); if (est) return estadoCotiz(est.dataset.cof, est.dataset.coest);
+    const apr = e.target.closest('[data-coapr]'); if (apr) return aprobarCotiz(apr.dataset.cof, apr.dataset.coapr === '1');
+  });
+  function enviarCotiz(fn, datos, titulo) {
+    api(fn, S.token, Object.assign({ idEnvio: nuevoId() }, datos)).then(r => {
+      if (!r.ok) return modal('err', 'No se pudo guardar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
+      CZ.datos = r; actualizarMenuCotiz(r); pintarCotiz(); modal('ok', titulo, r.mensaje, '', [{ t: 'Continuar', cls: 'dark' }]);
+    }).catch(x => { if (!sesionError(x)) modal('err', 'No se pudo guardar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
+  }
+  function estadoCotiz(folio, estado) {
+    const c = CZ.datos.cotizaciones.find(x => x.folio === folio); if (!c) return;
+    const sub = `${folio} · ${c.cliente} · ${pesos(c.total)}`;
+    if (estado === 'ACEPTADA') return modal('ask', '¿El cliente aceptó la cotización?', sub, 'Márcala como vendida cuando se haga la boleta.', [{ t: 'Sí, aceptada', cls: 'dark', fn: () => enviarCotiz('cambiarEstadoCotizacion', { folio, estado }, 'Cotización aceptada') }, { t: 'No, volver', sec: true }]);
+    if (estado === 'VENDIDA') {
+      modal('ask', '¿Se vendió?', sub, '', [{ t: 'Sí, vendida', cls: 'green', fn: () => enviarCotiz('cambiarEstadoCotizacion', { folio, estado, boleta: ($('coBoleta') ? $('coBoleta').value : '') }, '¡Venta registrada!') }, { t: 'No, volver', sec: true }]);
+      $('mExtra').innerHTML = '<label for="coBoleta">N° de boleta o factura <span class="opt">(opcional)</span></label><input id="coBoleta" inputmode="numeric" maxlength="12" placeholder="Ej.: 123456">';
+      return;
+    }
+    modal('ask', '¿Por qué se perdió?', sub, '', [{ t: 'Registrar', cls: 'dark', fn: () => {
+      const m = document.querySelector('#coMotivos button.on'), det = ($('coDet') ? $('coDet').value : '').trim();
+      if (!m) return modal('err', 'Falta el motivo', 'Elige por qué se perdió la venta.', '', [{ t: 'Entendido', cls: 'dark', fn: () => estadoCotiz(folio, estado) }]);
+      enviarCotiz('cambiarEstadoCotizacion', { folio, estado, motivo: m.dataset.mot, detalle: det }, 'Cotización perdida');
+    } }, { t: 'No, volver', sec: true }]);
+    $('mExtra').innerHTML = `<div class="chips" id="coMotivos" style="justify-content:center;margin:6px 0 10px">${CZ.datos.motivos.map(m => `<button type="button" data-mot="${esc(m)}">${esc(m)}</button>`).join('')}</div><textarea id="coDet" maxlength="200" placeholder="Detalle (obligatorio si es 'Otro')"></textarea>`;
+    $('coMotivos').querySelectorAll('button').forEach(b => b.addEventListener('click', () => $('coMotivos').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b))));
+  }
+  function aprobarCotiz(folio, aprobar) {
+    const c = CZ.datos.cotizaciones.find(x => x.folio === folio); if (!c) return;
+    modal('ask', aprobar ? '¿Aprobar el descuento?' : '¿Rechazar el descuento?', `${folio} · ${c.vendedor} · −${String(c.descMax).replace('.', ',')}% · ${pesos(c.total)}`, '', [
+      { t: aprobar ? 'Sí, aprobar' : 'Sí, rechazar', cls: aprobar ? 'green' : 'dark', fn: () => enviarCotiz('aprobarCotizacion', { folio, aprobar, motivo: ($('coMotApr') ? $('coMotApr').value : '').trim() }, aprobar ? 'Descuento aprobado' : 'Descuento rechazado') },
+      { t: 'No, volver', sec: true }]);
+    $('mExtra').innerHTML = `<label for="coMotApr">${aprobar ? 'Comentario <span class="opt">(opcional)</span>' : 'Motivo del rechazo'}</label><textarea id="coMotApr" maxlength="200" placeholder="${aprobar ? 'Ej.: cliente frecuente' : 'Ej.: el margen no da; ofrece 3%'}"></textarea>`;
+  }
+  function actualizarMenuCotiz(r) { const n = r.porAprobar || 0; $('badgeCotiz').textContent = n; $('badgeCotiz').classList.toggle('hidden', !n); $('subCotiz').textContent = n ? `${n} descuento(s) por aprobar` : 'Cotizaciones en PDF'; }
+
   /* ── Gastos de la empresa (V80 · solo Felipe y Eduardo; el servidor lo valida en cada consulta) ──
      gasto: [id, fecha, categoría, local, monto, descripción, tiene respaldo, registró, estado, anulación, origen FORM|CIERRE] */
   const GA = { tab: 'nuevo', datos: null, mes: '', local: 'TODOS', cat: '', comp: null, catSel: '', locSel: '' };
