@@ -803,7 +803,7 @@
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V88';
+  const VERSION_APP = 'V89';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -1488,7 +1488,9 @@
     // V85 · Efectivo en locales: una tarjeta por local (retiros de los cierres desde el 9-dic, aún sin retirar); en rojo, la suma de los locales
     const el = r.enLocales || { total: 0, porLocal: {} };
     franja.innerHTML = Object.entries(el.porLocal).map(([l, m]) =>
-      `<div class="ef-local"><small>💵 Efectivo en ${esc(l)}</small><b>${pesos(m)}</b><em>Total locales: ${pesos(el.total)}</em></div>`).join('');
+      `<div class="ef-local"><small>💵 Efectivo en ${esc(l)}</small><b>${pesos(m)}</b><em>Total locales: ${pesos(el.total)}</em></div>`).join('') +
+      // V89 · En poder de cada persona: lo que retiró de los locales y aún no deposita (como era con Leandro)
+      (r.enPoder || []).map(x => `<div class="${x.alerta ? 'alerta' : ''}"><small>👤 En poder de ${esc(x.nombre)}</small><b>${pesos(x.monto)}</b><em>${x.n} retiro(s) por depositar</em></div>`).join('');
   }
 
   const EF = { datos: null, tab: 'retirar', foto: null, fotoGasto: null, tocado: false };
