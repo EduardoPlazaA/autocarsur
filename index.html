@@ -465,6 +465,11 @@
   .pv-anular { margin-top: 6px; margin-left: 4px; border: 0; background: var(--red-tint); color: var(--red); font: inherit; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
   .est.anul { background: var(--line); color: var(--steel); } .mov.anulada .monto { text-decoration: line-through; color: var(--mute); }
   #pvMotivo { width: 100%; min-height: 70px; margin-top: 10px; font: inherit; font-weight: 400; padding: 10px; border: 1.5px solid var(--line); border-radius: 10px; resize: vertical; }
+  .pv-ct .det b { font-weight: 700; } .pv-ct small + small { margin-top: 2px; }
+  .pv-ct-vacio { font-style: italic; }
+  .pv-ct-acc { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .pv-ct-acc .pv-comp { margin-top: 0; text-decoration: none; display: inline-block; }
+  .pv-ct-form { margin: 0 0 10px; } .pv-ct-form > b { display: block; margin-bottom: 8px; }
+  #v-prov .segtab button { font-size: 13px; padding: 9px 2px; }
   .pv-filtro { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; } .pv-filtro select { flex: 1; }
   #pvObs { width: 100%; min-height: 64px; resize: vertical; font: inherit; } .est.ok { background: var(--green-tint); color: var(--green); }
   .franja small { display: block; color: var(--mute); font-size: 12px; font-weight: 600; }
@@ -719,6 +724,7 @@
       <button type="button" data-pv="nueva" class="on">Nueva compra</button>
       <button type="button" data-pv="pagar">Por pagar</button>
       <button type="button" data-pv="recientes">Recientes</button>
+      <button type="button" data-pv="contactos">Contactos</button>
     </div>
     <div id="pvContenido"><div class="empty">Cargando…</div></div>
   </section>
@@ -852,7 +858,7 @@
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V92';
+  const VERSION_APP = 'V93';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -1729,7 +1735,7 @@
   }
 
   /* ── Proveedores: factura de compra (fecha, proveedor, cotización, factura, monto, tipo, locales), vencimiento automático y pago ── */
-  const PV = { datos: null, tab: 'nueva', tocado: false, tipo: '', loc: '', filtro: '', comp: null, dias: 60 };
+  const PV = { datos: null, tab: 'nueva', tocado: false, tipo: '', loc: '', filtro: '', comp: null, dias: 60, busca: '', ctEdit: '' };
   const hoyTxt = () => (S.estado && S.estado.hoy && S.estado.hoy.fecha) || new Date().toLocaleDateString('sv-SE');
   const fVence = f => new Date(f + 'T12:00:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' });
   const entreDias = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
@@ -2202,8 +2208,9 @@
     document.querySelector('[data-pv="pagar"]').innerHTML = 'Por pagar' + (n ? ` <span class="cuenta">${n}</span>` : '');
     const sl = !!d.soloLectura; // Esteban: solo la pestaña Recientes, sin botones
     document.querySelector('[data-pv="nueva"]').classList.toggle('hidden', sl);
-    if (sl) { document.querySelector('[data-pv="recientes"]').textContent = 'Recientes'; if (PV.tab !== 'recientes') { PV.tab = 'recientes'; marcarTabProv(); } }
+    if (sl) { document.querySelector('[data-pv="recientes"]').textContent = 'Recientes'; if (PV.tab !== 'recientes' && PV.tab !== 'contactos') { PV.tab = 'recientes'; marcarTabProv(); } }
     PV.tocado = false; PV.tipo = ''; PV.loc = d.locales.length === 1 ? d.locales[0] : '';
+    if (PV.tab === 'contactos') { c.innerHTML = vistaContactos(d); activarContactos(d); return; }
     c.innerHTML = PV.tab === 'nueva' ? vistaNuevaCompra(d) : PV.tab === 'pagar' ? vistaPorPagar(d) : vistaRecientes(d);
     if (PV.tab === 'nueva') activarNuevaCompra(d); else if (PV.tab === 'pagar') activarPorPagar(); else activarRecientes();
   }
@@ -2315,7 +2322,8 @@
     if (!p) return;
     info.classList.toggle('contado', p[1] === 0);
     info.innerHTML = esc(p[1] === 0 ? `Pago al contado (0 días)${fecha ? ' · vence el ' + fVence(fecha) : ''}` : fecha ? `Plazo ${p[1]} días · vence el ${fVence(sumarDia(fecha, p[1]))}` : `Plazo ${p[1]} días`)
-      + (d.editaPlazo ? ' <button type="button" class="pv-cplazo" data-cplazo="1">Cambiar plazo</button>' : '');
+      + (d.editaPlazo ? ' <button type="button" class="pv-cplazo" data-cplazo="1">Cambiar plazo</button>' : '')
+      + (p[2] || p[3] ? `<br><small>Contacto: ${esc([p[2], p[3]].filter(Boolean).join(' · '))}</small>` : '');
   }
   /* Factura ya registrada: mismo proveedor y mismo N° (sin ceros a la izquierda ni guiones), igual que el servidor */
   const normFact = x => String(x).replace(/\D/g, '').replace(/^0+/, '') || String(x).trim().toUpperCase();
@@ -2543,6 +2551,67 @@
       <div class="pv-filtro"><label for="pvFiltro" class="sub" style="margin:0">Proveedor</label><select id="pvFiltro"><option value="">Todos (${enRango.length})</option>${provs.map(p => `<option value="${esc(p)}"${p === PV.filtro ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
       ${PV.filtro || PV.dias !== 60 ? `<p class="sub" style="margin:0 0 4px">${l.length} factura(s) · ${pesos(total)}</p>` : ''}${l.length ? '' : `<div class="empty">Sin compras en los últimos ${PV.dias} días</div>`}`
       + l.map(c => filaCompra(c, false, false, d.paga).replace('<small>', `<small>Registró ${esc(c.por)} · `)).join('');
+  }
+  /* ── V93 · Contactos de proveedores (idea de Leidy): vendedor, teléfono, línea de productos y condición de pago.
+     Los ven todos los que entran a Proveedores; editan quienes cambian plazos (Felipe, Leidy, Damaris, Eduardo); agrega proveedores quien registra compras.
+     proveedor = [nombre, plazo, vendedor, teléfono, línea] */
+  const telDig = t => String(t || '').replace(/\D/g, '');
+  const sinTilde = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  function vistaContactos(d) {
+    const n = d.proveedores.filter(p => p[2] || p[3]).length;
+    return `<p class="sub" style="margin:0 0 8px">${n} de ${d.proveedores.length} proveedores con contacto</p>
+      <div class="field" style="margin-bottom:10px"><input id="pvBusca" type="search" autocomplete="off" placeholder="Buscar empresa, vendedor…" value="${esc(PV.busca || '')}"></div>
+      ${d.registra && PV.ctEdit !== '__nuevo' ? '<button type="button" class="secondary" id="pvCtNuevo" style="margin:0 0 12px">+ Agregar proveedor</button>' : ''}
+      <div id="pvCtLista">${listaContactos(d)}</div>`;
+  }
+  function listaContactos(d) {
+    const q = sinTilde(PV.busca).trim();
+    const l = d.proveedores.filter(p => !q || sinTilde(p[0] + ' ' + (p[2] || '') + ' ' + (p[4] || '') + ' ' + telDig(p[3])).includes(q)).sort((a, b) => a[0].localeCompare(b[0], 'es'));
+    return (PV.ctEdit === '__nuevo' ? cajaContacto(['', '', '', '', ''], true) : '')
+      + (l.length ? l.map(p => (p[0] === PV.ctEdit ? cajaContacto(p, false) : filaContacto(p, d.editaPlazo))).join('') : `<div class="empty">Ningún proveedor coincide con “${esc(PV.busca)}”</div>`);
+  }
+  function filaContacto(p, edita) {
+    const dg = telDig(p[3]), movil = /^569\d{8}$/.test(dg);
+    return `<div class="mov pv-ct" style="grid-template-columns:1fr auto;align-items:start">
+      <span class="det"><b>${esc(p[0])}</b><small>${p[4] ? esc(p[4]) + ' · ' : ''}${p[1] ? 'Pago a ' + p[1] + ' días' : 'Pago al contado'}</small>${p[2] || p[3] ? `<small>${esc([p[2], p[3]].filter(Boolean).join(' · '))}</small>` : '<small class="pv-ct-vacio">Sin contacto todavía</small>'}${dg ? `<span class="pv-ct-acc"><a class="pv-comp" href="tel:+${dg}">Llamar</a>${movil ? `<a class="pv-comp" href="https://wa.me/${dg}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</span>` : ''}</span>
+      ${edita ? `<button type="button" class="pv-cplazo" data-ctedit="${esc(p[0])}">Editar</button>` : '<span></span>'}</div>`;
+  }
+  function cajaContacto(p, nuevo) {
+    return `<div class="pv-nuevo pv-ct-form">${nuevo ? '<b>Proveedor nuevo</b><div class="field"><label for="ctNombre">Empresa</label><input id="ctNombre" maxlength="60" autocomplete="off" placeholder="Ej.: Sistema Hidráulico"></div>' : `<b>${esc(p[0])}</b>`}
+      <div class="field"><label for="ctVend">Vendedor <span class="opt">(opcional)</span></label><input id="ctVend" maxlength="60" autocomplete="off" value="${esc(p[2])}" placeholder="Nombre del vendedor"></div>
+      <div class="field"><label for="ctTel">Teléfono <span class="opt">(opcional)</span></label><input id="ctTel" inputmode="tel" maxlength="16" autocomplete="off" value="${esc(p[3])}" placeholder="9 1234 5678"></div>
+      <div class="field"><label for="ctLinea">Línea de productos <span class="opt">(opcional)</span></label><input id="ctLinea" maxlength="120" autocomplete="off" value="${esc(p[4])}" placeholder="Ej.: artículos de ferretería"></div>
+      <div class="field"><label for="ctPlazo">Condición de pago (días)</label><input id="ctPlazo" inputmode="numeric" maxlength="3" autocomplete="off" value="${nuevo ? '' : p[1]}" placeholder="0 = contado"></div>
+      ${nuevo ? '' : '<p class="sub" style="margin:-4px 0 10px">Si cambias los días, rige para las facturas que se registren desde ahora.</p>'}
+      <div class="row2"><button type="button" class="secondary" data-ctcancel="1">Cancelar</button><button type="button" class="primary dark" id="ctOk">Guardar</button></div></div>`;
+  }
+  function activarContactos(d) {
+    const lista = $('pvCtLista'), busca = $('pvBusca');
+    busca.addEventListener('input', () => { PV.busca = busca.value; PV.tocado = true; lista.innerHTML = listaContactos(PV.datos); });
+    if ($('pvCtNuevo')) $('pvCtNuevo').addEventListener('click', () => { PV.ctEdit = '__nuevo'; PV.busca = ''; pintarProv(); PV.tocado = true; $('ctNombre').focus(); });
+    $('ctPlazo') && $('ctPlazo').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); });
+    lista.addEventListener('click', e => {
+      const ed = e.target.closest('[data-ctedit]');
+      if (ed) { PV.ctEdit = ed.dataset.ctedit; PV.tocado = true; lista.innerHTML = listaContactos(PV.datos); $('ctPlazo').addEventListener('input', x => { x.target.value = x.target.value.replace(/\D/g, ''); }); $('ctVend').focus(); return; }
+      if (e.target.closest('[data-ctcancel]')) { PV.ctEdit = ''; pintarProv(); return; }
+      if (e.target.closest('#ctOk')) guardarContacto();
+    });
+  }
+  function guardarContacto() {
+    const nuevo = PV.ctEdit === '__nuevo', val = id => $(id).value.trim(), plazo = val('ctPlazo'), tel = telDig(val('ctTel'));
+    const err = (t, m) => modal('err', t, m, '', [{ t: 'Entendido', cls: 'dark' }]);
+    const dat = { vendedor: val('ctVend'), telefono: val('ctTel'), linea: val('ctLinea'), plazo: +plazo, idEnvio: nuevoId() };
+    if (nuevo) { dat.nombre = val('ctNombre'); if (dat.nombre.length < 2) return err('Falta el nombre', 'Escribe el nombre de la empresa.'); } else dat.proveedor = PV.ctEdit;
+    if (plazo === '' || +plazo > 180) return err('Revisa la condición de pago', 'Escribe en cuántos días se le paga (0 = contado, hasta 180).');
+    if (tel && !(tel.length === 9 || (tel.length === 11 && tel.startsWith('56')))) return err('Revisa el teléfono', 'Son 9 dígitos, por ejemplo 9 1234 5678.');
+    const b = $('ctOk'); b.disabled = true;
+    api(nuevo ? 'agregarProveedor' : 'guardarContactoProveedor', S.token, dat).then(r => {
+      b.disabled = false;
+      if (r.datos) Object.assign(PV.datos, r.datos);
+      if (!r.ok) return modal('err', r.existe ? 'Ya existe' : 'No se pudo guardar', r.error, r.existe ? 'Búscalo en la lista y toca Editar.' : '', [{ t: 'Entendido', cls: 'dark' }]);
+      PV.ctEdit = ''; pintarProv();
+      modal('ok', nuevo ? 'Proveedor agregado' : 'Contacto guardado', r.mensaje, '', [{ t: 'Listo', cls: 'dark' }]);
+    }).catch(x => { b.disabled = false; if (!sesionError(x)) modal('err', 'No se pudo guardar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
   }
   function activarRecientes() {
     const sel = $('pvFiltro');
