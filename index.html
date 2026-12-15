@@ -679,7 +679,7 @@
       <div class="field"><label for="gastosEfectivo">Gastos en efectivo <span class="opt">(pagados con la caja · 0 si no hubo)</span></label><div class="money"><input id="gastosEfectivo" inputmode="numeric" autocomplete="off" placeholder="0"></div></div>
       <div id="gastosDet" class="hidden">
         <div class="field"><label for="detalleGastos">¿En qué se gastó?</label><textarea id="detalleGastos" maxlength="300" placeholder="Ej.: bencina $5.000 · útiles de aseo $3.000"></textarea></div>
-        <div class="field"><label>Foto de la boleta del gasto <span class="opt">(opcional)</span></label><label class="foto" id="fotoCierreBox"><input type="file" id="fotoCierre" accept="image/*" capture="environment" hidden><span>📷 Tomar o elegir foto</span></label></div>
+        <div class="field"><label>Foto de la boleta del gasto <span class="opt">(opcional)</span></label><label class="foto" id="fotoCierreBox"><input type="file" id="fotoCierre" accept="image/*" hidden><span>📷 Tomar o elegir foto</span></label></div>
       </div>
       <div class="field"><label for="saldoCaja">Saldo en caja <span class="opt">(después del retiro y los gastos)</span></label><div class="money"><input id="saldoCaja" inputmode="numeric" autocomplete="off" placeholder="0"></div></div>
       <div class="field"><label for="ventasDia">Ventas del día</label><div class="money"><input id="ventasDia" inputmode="numeric" autocomplete="off" placeholder="0"></div></div>
@@ -852,7 +852,7 @@
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V90';
+  const VERSION_APP = 'V92';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -1607,7 +1607,7 @@
         <div class="field"><label for="montoGasto">Monto</label><div class="money"><input id="montoGasto" inputmode="numeric" autocomplete="off"></div></div>
         <div class="field"><label for="motivoGasto">Motivo</label><input id="motivoGasto" maxlength="200" autocomplete="off" placeholder="Ej: repuesto para cliente Juan Pérez"></div>
         <div class="field"><label>Foto de la factura o boleta</label>
-          <label class="foto" id="fotoGastoBox"><input type="file" id="fotoGasto" accept="image/*" capture="environment" hidden><span>📷 Tomar o elegir foto</span></label></div>
+          <label class="foto" id="fotoGastoBox"><input type="file" id="fotoGasto" accept="image/*" hidden><span>📷 Tomar o elegir foto</span></label></div>
         <button class="primary dark" id="btnGasto" type="button">Guardar gasto</button>
       </div>
       <div class="totalbar"><span>Total marcado</span><b id="totDep">$0</b></div>
@@ -1615,7 +1615,7 @@
       <div class="totalbar"><span>A depositar</span><b id="totNeto">$0</b></div>` : ''}
       <div class="field"><label for="montoDep">Monto depositado</label><div class="money"><input id="montoDep" inputmode="numeric" autocomplete="off"></div></div>
       <div class="field"><label>Foto del comprobante</label>
-        <label class="foto" id="fotoBox"><input type="file" id="fotoDep" accept="image/*" capture="environment" hidden><span>📷 Tomar o elegir foto</span></label></div>
+        <label class="foto" id="fotoBox"><input type="file" id="fotoDep" accept="image/*" hidden><span>📷 Tomar o elegir foto</span></label></div>
       <div class="field"><label for="obsDep">Observaciones <span class="opt">(opcional)</span></label><textarea id="obsDep" maxlength="500" placeholder="Ej: depósito en caja vecina"></textarea></div>
       <button class="primary green" id="btnDeposito" type="button">Registrar depósito</button>`;
   }
