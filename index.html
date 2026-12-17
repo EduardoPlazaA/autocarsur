@@ -858,7 +858,7 @@
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V94';
+  const VERSION_APP = 'V95';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -2266,6 +2266,7 @@
       </div>
       <p class="pv-dup hidden" id="pvDup" role="alert"></p>
       <div class="field"><label for="pvMonto">Monto de la factura <span class="opt">(total con IVA)</span></label><div class="money"><input id="pvMonto" inputmode="numeric" autocomplete="off" placeholder="0"></div></div>
+      <div class="field"><label for="pvIva">IVA de la factura <span class="opt">(se calcula solo; cámbialo si la factura es exenta o tiene parte exenta)</span></label><div class="money"><input id="pvIva" inputmode="numeric" autocomplete="off" placeholder="0"></div></div>
       <div class="field"><label>Tipo de compra</label><div class="chips" id="pvTipo">${d.tipos.map(t => `<button type="button" data-tipo="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
       <div class="field"><label>Local</label><div class="chips" id="pvLocal">${d.locales.map(l => `<button type="button" data-loc="${esc(l)}"${PV.loc === l ? ' class="on"' : ''}>${esc(l)}</button>`).join('')}</div>
         ${d.distribuye && d.locales.length > 1 ? '<p class="sub" style="margin:8px 0 0">Para repartir en % entre locales, usa <b>Distribuir</b> en la factura ya registrada.</p>' : ''}</div>
@@ -2275,7 +2276,9 @@
   function activarNuevaCompra(d) {
     const c = $('pvContenido');
     c.addEventListener('input', () => { PV.tocado = true; }, { once: true });
-    $('pvMonto').addEventListener('input', e => { const v = valor(e.target); e.target.value = v ? fmtCLP.format(v) : ''; });
+    $('pvMonto').addEventListener('input', e => { const v = valor(e.target); e.target.value = v ? fmtCLP.format(v) : ''; if (!PV.ivaEditado) $('pvIva').value = v ? fmtCLP.format(ivaDe(v)) : ''; });
+    PV.ivaEditado = false; // V95: IVA crédito de la factura, 19/119 del total salvo que lo cambien
+    $('pvIva').addEventListener('input', e => { const v = valor(e.target); e.target.value = e.target.value.replace(/[^\d.]/g, '') === '' ? '' : fmtCLP.format(v); PV.ivaEditado = true; });
     ['pvFecha', 'pvProv'].forEach(id => $(id).addEventListener('change', () => { infoProv(d); revisarDup(d); }));
     $('pvFact').addEventListener('input', () => revisarDup(d));
     $('pvTipo').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { PV.tipo = b.dataset.tipo; $('pvTipo').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
@@ -2314,6 +2317,7 @@
     });
   }
   const PLAZOS_SUG = [0, 15, 30, 45, 60, 90, 120];
+  const ivaDe = m => Math.round(m * 19 / 119); // V95: IVA incluido en un total con IVA
   /* Cambiar el plazo de pago del proveedor elegido (Felipe, Leidy, Leandro, Eduardo): rige para facturas nuevas */
   function activarCambioPlazo(d) {
     const caja = $('pvPlazoEdit'), elegir = n => { PV.plazoEdit = n; caja.querySelectorAll('[data-nplazo]').forEach(x => x.classList.toggle('on', +x.dataset.nplazo === n)); };
@@ -2367,16 +2371,16 @@
     if (!d.locales.includes(PV.loc)) PV.loc = '';
     const dist = PV.loc ? { [PV.loc]: 100 } : {};
     const sumaD = Object.values(dist).reduce((s, x) => s + x, 0);
-    const monto = valor($('pvMonto'));
+    const monto = valor($('pvMonto')), ivaTxt = $('pvIva').value.replace(/[^\d]/g, ''), iva = ivaTxt === '' ? ivaDe(monto) : +ivaTxt;
     const falta = !$('pvFecha').value ? 'Ingresa la fecha de la factura.' : !p ? 'Elige el proveedor.'
       : !$('pvFact').value.trim() ? 'Ingresa el N° de factura.' : facturaRepetida(d) ? `La factura ${$('pvFact').value.trim()} de ${p[0]} ya está registrada.`
-      : !monto ? 'Ingresa el monto de la factura.'
+      : !monto ? 'Ingresa el monto de la factura.' : iva > ivaDe(monto) + 1 ? `El IVA no puede ser mayor que ${pesos(ivaDe(monto))} (el 19% incluido en el monto).`
       : !PV.tipo ? 'Elige el tipo de compra.' : !sumaD ? 'Elige el local de la compra.' : Math.abs(sumaD - 100) > 0.05 ? 'La distribución por local debe sumar 100 %.' : '';
     if (falta) return modal('err', 'Falta información', falta, '', [{ t: 'Entendido', cls: 'dark' }]);
     const id = nuevoId();
-    const datos = { fecha: $('pvFecha').value, proveedor: p[0], cotizacion: $('pvCot').value.trim(), factura: $('pvFact').value.trim(), monto,
+    const datos = { fecha: $('pvFecha').value, proveedor: p[0], cotizacion: $('pvCot').value.trim(), factura: $('pvFact').value.trim(), monto, iva,
       tipo: PV.tipo, dist, obs: $('pvObs').value.trim(), idEnvio: id };
-    modal('ask', `¿Registrar factura ${datos.factura} de ${p[0]}?`, `${pesos(monto)} · ${PV.tipo} · ${distTxt(dist)}`,
+    modal('ask', `¿Registrar factura ${datos.factura} de ${p[0]}?`, `${pesos(monto)} (IVA ${pesos(iva)}) · ${PV.tipo} · ${distTxt(dist)}`,
       (p[1] === 0 ? `Pago al contado: vence el ${fVence(datos.fecha)}.` : `Vence el ${fVence(sumarDia(datos.fecha, p[1]))}.`) + (datos.obs ? ' Obs.: ' + datos.obs : ''), [
       { t: 'Sí, registrar', cls: 'dark', fn: () => api('registrarCompraProveedor', S.token, datos).then(r => {
         if (r.datos) provActualizado(r.datos);

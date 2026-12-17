@@ -1907,7 +1907,7 @@ function tabGastos(r) {
   html += kpi('Gastos / ventas Bicom', ven ? pct(sinF29 / ven) : '—', ven ? `Ventas del período ${clp(ven)} (con IVA) · sin el pago del F29` : 'Sin ventas en el período');
   html += kpi('Promedio mensual (12 meses)', conDatos.length ? clp(conDatos.reduce((s, x) => s + x, 0) / conDatos.length) : '—', `${conDatos.length} mes(es) con gastos`);
   html += kpi('Desde el cierre de día', clp(sum(l.filter(g => g[10] === 'CIERRE'))), 'Gastos en efectivo de los locales · "Otros gastos"');
-  html += kpi('IVA crédito (facturas)', clp(ivaC), `${l.filter(g => g[12] === 'FACTURA').length} factura(s) de gastos · ver Control de IVA`);
+  html += kpi('IVA crédito (facturas)', clp(ivaC), `${l.filter(g => g[12] === 'FACTURA').length} factura(s) de gastos · las de compras, en Control de IVA`);
   html += '</div>';
   const tabla = (filas, cab, pie) => filas.length ? `<div class="tabla"><table><thead><tr>${cab.map((h, i) => `<th${i ? ' class="r"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody>${pie || ''}</table></div>` : '<p class="vacio">Sin gastos en el período</p>';
   const cats = cats0.map(c => [c, sum(l.filter(g => g[2] === c)), sum(la.filter(g => g[2] === c))]);
@@ -1933,18 +1933,32 @@ function tabGastos(r) {
   });
 }
 const COLOR_CAT = ['#24425E', '#D08A2E', '#5B7F5E', '#7A4E8C', '#B8322A', '#2F7F8C', '#C9A227', '#8C8F96', '#6B2D3E', '#3E5C3A', '#D9668A', '#4A4C52'];
-/* V94 · Control de IVA por mes (toda la empresa): débito de las ventas Bicom, crédito de las facturas de gastos y lo pagado en F29
-   (categoría "IVA"; el F29 que se paga en un mes es el del mes anterior). El crédito de las compras de mercadería no pasa por Gastos. */
+/* V95 · Control de IVA por mes (toda la empresa) para estimar el F29:
+   débito = ventas Bicom (con IVA − sin IVA) · crédito = facturas de compras a proveedores (Proveedores.gs; las anteriores a V95 se estiman al 19/119)
+   + facturas de gastos (Gastos.gs) · F29 estimado = débito − crédito − remanente del mes anterior (si queda negativo, pasa como remanente).
+   Pagado = gastos en la categoría "IVA" del mes SIGUIENTE (el F29 de un mes se paga el mes siguiente). Sin PPM ni retenciones de honorarios. */
 function tarjetaIvaGastos(ms, corte) {
-  const todos = l => l.filter(g => g[8] === 'VIGENTE');
-  const filas = ms.map(m => {
-    const fin = min(finMes(m), corte), l = todos(gastosRango(m, fin, 'TODOS')), t = E.R.demo ? null : totalMes(m.slice(0, 7), 'TODOS');
-    return { m, deb: t && t.nt ? Math.round(t.b - t.nt) : null, cred: l.reduce((s, g) => s + (g[12] === 'FACTURA' ? g[13] || 0 : 0), 0),
-      nf: l.filter(g => g[12] === 'FACTURA').length, f29: l.filter(g => g[2] === 'IVA').reduce((s, g) => s + g[4], 0) };
+  const vig = l => l.filter(g => g[8] === 'VIGENTE'), compras = E.R.compras || [];
+  let rem = 0, conRem = true;
+  const primerMes = compras.reduce((x, c) => (c[0] < x ? c[0] : x), '9999').slice(0, 7) + '-01';
+  const filas = ms.map((m, k) => {
+    const fin = min(finMes(m), corte), l = vig(gastosRango(m, fin, 'TODOS')), t = E.R.demo ? null : totalMes(m.slice(0, 7), 'TODOS');
+    const cm = compras.filter(c => c[0] >= m && c[0] <= finMes(m));
+    const deb = t && t.nt ? Math.round(t.b - t.nt) : null, credG = l.reduce((s, g) => s + (g[12] === 'FACTURA' ? g[13] || 0 : 0), 0);
+    const credC = cm.reduce((s, c) => s + (c[12] == null ? Math.round(c[2] * 19 / 119) : c[12]), 0), estC = cm.filter(c => c[13] !== false).length;
+    const sig = sumarMeses(m, 1), pag = vig(gastosRango(sig, finMes(sig), 'TODOS')).filter(g => g[2] === 'IVA').reduce((s, g) => s + g[4], 0);
+    let est = null, remAnt = rem;
+    if (deb == null || m < primerMes) conRem = false; // antes de la primera compra registrada no hay crédito de compras: no se estima
+    else { const x = deb - credC - credG - (conRem ? rem : 0); est = Math.max(0, x); rem = Math.max(0, -x); conRem = true; }
+    return { m, deb, credC, estC, nC: cm.length, credG, nG: l.filter(g => g[12] === 'FACTURA').length, est, remAnt, rem: deb == null || m < primerMes ? null : rem, pag, sigFuturo: sig > E.R.hoy, enCurso: finMes(m) > corte };
   }).reverse();
-  return `<div class="card" style="margin-top:14px"><h3>Control de IVA (F29)</h3><div class="sub">12 meses · toda la empresa · IVA crédito = facturas registradas en Gastos (por la fecha del gasto) · F29 pagado = gastos en la categoría "IVA" (corresponde al mes anterior) · <b>ojo:</b> el crédito de las facturas de compra de mercadería no se registra en Gastos, así que débito − crédito de esta tabla no es el F29 a pagar</div>
-    <div class="tabla"><table><thead><tr><th>Mes</th><th class="r">IVA débito (ventas Bicom)</th><th class="r">IVA crédito (facturas de gastos)</th><th class="r">Facturas</th><th class="r">F29 pagado en el mes</th></tr></thead><tbody>
-    ${filas.map(f => `<tr><td>${fMes(f.m.slice(0, 7))}</td><td class="r num">${f.deb == null ? '—' : clp(f.deb)}</td><td class="r num">${clp(f.cred)}</td><td class="r num">${f.nf}</td><td class="r num">${f.f29 ? clp(f.f29) : '—'}</td></tr>`).join('')}</tbody></table></div></div>`;
+  const ult = filas.find(f => !f.enCurso && f.est != null);
+  return `<div class="card" style="margin-top:14px"><h3>Control de IVA y F29 estimado</h3><div class="sub">12 meses · toda la empresa · débito de las ventas Bicom − crédito de las facturas de compras y de gastos − remanente del mes anterior · "Pagado" es lo registrado en la categoría "IVA" el mes siguiente · no incluye PPM, retenciones de honorarios ni notas de crédito: es una referencia para revisar con el contador${ult ? ` · <b>${fMes(ult.m.slice(0, 7))}: F29 estimado ${clp(ult.est)}${ult.pag ? `, pagado ${clp(ult.pag)}` : ''}</b>` : ''}</div>
+    <div class="tabla"><table><thead><tr><th>Mes</th><th class="r">IVA débito (ventas)</th><th class="r">Crédito compras</th><th class="r">Crédito gastos</th><th class="r">F29 estimado</th><th class="r">Remanente</th><th class="r">Pagado (mes sig.)</th></tr></thead><tbody>
+    ${filas.map(f => `<tr><td>${fMes(f.m.slice(0, 7))}${f.enCurso ? ' <span class="chip">en curso</span>' : ''}</td><td class="r num">${f.deb == null ? '—' : clp(f.deb)}</td>
+      <td class="r num">${clp(f.credC)}${f.nC ? ` <small>(${f.nC}${f.estC ? `, ${f.estC} estimada${f.estC > 1 ? 's' : ''}` : ''})</small>` : ''}</td><td class="r num">${clp(f.credG)}${f.nG ? ` <small>(${f.nG})</small>` : ''}</td>
+      <td class="r num">${f.est == null ? '—' : clp(f.est)}</td><td class="r num">${f.rem ? clp(f.rem) : '—'}</td><td class="r num">${f.pag ? clp(f.pag) : f.sigFuturo ? '<small>aún no</small>' : '—'}</td></tr>`).join('')}</tbody></table></div>
+    <p class="sub" style="margin-top:6px">Las compras registradas antes de la V95 no tienen el IVA anotado: se estiman al 19% incluido. Antes del primer mes con compras registradas no se estima el F29. El remanente parte en $0.</p></div>`;
 }
 
 function tabClientes(r) {
