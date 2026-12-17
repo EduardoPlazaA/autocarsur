@@ -1870,10 +1870,27 @@ function activarDiaCli(ini, fin) {
   if (E.dcliListo) { aviso('✓ ' + E.dcliListo); E.dcliListo = ''; }
 }
 /* ═══════════════ Gastos de la empresa (V80 · solo Felipe y Eduardo) ═══════════════
-   R.gastos.lista: [id, fecha, categoría, local, monto, descripción, respaldo, registró, estado, anulación, origen FORM|CIERRE] */
-const LOCAL_EMPRESA = 'Empresa (general)';
+   R.gastos.lista: [id, fecha, categoría, local, monto, descripción, respaldo, registró, estado, anulación, origen FORM|CIERRE|REMU,
+                    subcategoría, documento BOLETA|FACTURA|'', IVA crédito]
+   V94 · Sueldos del personal: salen de las liquidaciones cargadas (pestaña Remuneraciones), al costo empresa
+   (haberes − asignación familiar + aportes del empleador estimados). Cada mes cuenta el último día del mes de la liquidación,
+   en "Empresa (general)". No se registran a mano. */
+const LOCAL_EMPRESA = 'Empresa (general)', CAT_SUELDOS = 'Sueldos del personal';
+function sueldosComoGastos() {
+  const rem = E.R.remuneraciones; if (!rem || !rem.filas || !rem.filas.length) return [];
+  const ap = (rem.aportePct || 0) / 100, porMes = {};
+  rem.filas.forEach(f => { porMes[f[0]] = (porMes[f[0]] || 0) + f[4] - f[5] + f[3] * ap; });
+  return Object.keys(porMes).sort().map(p => ['S|' + p, finMes(p + '-01'), CAT_SUELDOS, LOCAL_EMPRESA, Math.round(porMes[p]),
+    `Liquidaciones de ${fMes(p)} · ${rem.filas.filter(f => f[0] === p).length} persona(s), costo empresa`, false, '', 'VIGENTE', '', 'REMU', '', '', 0]);
+}
+function listaGastos() {
+  const G = E.R.gastos || {};
+  if (G._lista !== G.lista || G._remu !== E.R.remuneraciones) { G._lista = G.lista; G._remu = E.R.remuneraciones; G._todo = (G.lista || []).concat(sueldosComoGastos()); }
+  return G._todo || [];
+}
+function categoriasGastos() { const G = E.R.gastos || {}; return (G.categorias || []).concat(sueldosComoGastos().length ? [CAT_SUELDOS] : []); }
 function gastosRango(ini, fin, local = E.local) {
-  return ((E.R.gastos || {}).lista || []).filter(g => g[8] === 'VIGENTE' && g[1] >= ini && g[1] <= fin && (local === 'TODOS' || g[3] === local));
+  return listaGastos().filter(g => g[8] === 'VIGENTE' && g[1] >= ini && g[1] <= fin && (local === 'TODOS' || g[3] === local));
 }
 function tabGastos(r) {
   const G = E.R.gastos;
@@ -1883,33 +1900,52 @@ function tabGastos(r) {
   const ven = total(r.ini, corte).b;
   const ms = []; for (let m = sumarMeses(corte.slice(0, 7) + '-01', -11); m <= corte; m = sumarMeses(m, 1)) ms.push(m);
   const porMes = ms.map(m => sum(gastosRango(m, min(finMes(m), corte)))), conDatos = porMes.filter(x => x > 0);
-  let html = '<div class="grid kpis fila" style="--n:4">';
-  html += kpi('Gastos del período', clp(tot), `${ent(l.length)} gasto(s)${totA ? ' · ' + delta(tot, totA, 'vs período ant.').replace('chip up', 'chip tmp').replace('chip down', 'chip up').replace('chip tmp', 'chip down') : ''}`);
-  html += kpi('Gastos / ventas Bicom', ven ? pct(tot / ven) : '—', ven ? `Ventas del período ${clp(ven)} (con IVA)` : 'Sin ventas en el período');
+  const cats0 = categoriasGastos(), sueldos = sum(l.filter(g => g[10] === 'REMU')), ivaC = l.reduce((s, g) => s + (g[12] === 'FACTURA' ? g[13] || 0 : 0), 0);
+  let html = '<div class="grid kpis fila" style="--n:5">';
+  html += kpi('Gastos del período', clp(tot), `${sueldos ? 'Incluye sueldos ' + clp(sueldos) + ' · ' : ''}${ent(l.length)} gasto(s)${totA ? ' · ' + delta(tot, totA, 'vs período ant.').replace('chip up', 'chip tmp').replace('chip down', 'chip up').replace('chip tmp', 'chip down') : ''}`);
+  const sinF29 = tot - sum(l.filter(g => g[2] === 'IVA')); // V94: el pago del F29 no es un costo: no entra a la razón gastos/ventas
+  html += kpi('Gastos / ventas Bicom', ven ? pct(sinF29 / ven) : '—', ven ? `Ventas del período ${clp(ven)} (con IVA) · sin el pago del F29` : 'Sin ventas en el período');
   html += kpi('Promedio mensual (12 meses)', conDatos.length ? clp(conDatos.reduce((s, x) => s + x, 0) / conDatos.length) : '—', `${conDatos.length} mes(es) con gastos`);
   html += kpi('Desde el cierre de día', clp(sum(l.filter(g => g[10] === 'CIERRE'))), 'Gastos en efectivo de los locales · "Otros gastos"');
+  html += kpi('IVA crédito (facturas)', clp(ivaC), `${l.filter(g => g[12] === 'FACTURA').length} factura(s) de gastos · ver Control de IVA`);
   html += '</div>';
   const tabla = (filas, cab, pie) => filas.length ? `<div class="tabla"><table><thead><tr>${cab.map((h, i) => `<th${i ? ' class="r"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody>${pie || ''}</table></div>` : '<p class="vacio">Sin gastos en el período</p>';
-  const cats = G.categorias.map(c => [c, sum(l.filter(g => g[2] === c)), sum(la.filter(g => g[2] === c))]);
+  const cats = cats0.map(c => [c, sum(l.filter(g => g[2] === c)), sum(la.filter(g => g[2] === c))]);
+  const subs = (G.subcategorias || {}), filaSub = (c, m) => (subs[c] || []).concat(['']).map(x => [x, sum(l.filter(g => g[2] === c && (g[11] || '') === x)), sum(la.filter(g => g[2] === c && (g[11] || '') === x))])
+    .filter(([x, a, b]) => a || b).map(([x, a, b]) => `<tr class="sub-cat"><td style="padding-left:22px;color:var(--steel)">› ${esc(x || 'Sin detalle (antes de V94)')}</td><td class="r num">${clp(a)}</td><td class="r num">${m ? pct(a / m, 0) : '—'}</td><td class="r num">${clp(b)}</td></tr>`).join('');
   const locs = (E.R.locales || []).concat([LOCAL_EMPRESA]).map(x => [x, sum(l.filter(g => g[3] === x)), x === LOCAL_EMPRESA ? 0 : total(r.ini, corte, x).b]);
   html += `<div class="card" style="margin-bottom:14px"><h3>Gastos por mes</h3><div class="sub">12 meses hasta ${fMes(corte.slice(0, 7))} · ${lugar} · por categoría · con IVA, como se pagaron</div>
-    ${leyenda(G.categorias.map((c, i) => [c, COLOR_CAT[i]]))}<div class="lienzo"><canvas id="gGastos"></canvas></div></div>
+    ${leyenda(cats0.map((c, i) => [c, COLOR_CAT[i]]))}<div class="lienzo"><canvas id="gGastos"></canvas></div>${cats0.includes(CAT_SUELDOS) ? '<p class="sub" style="margin-top:6px">Sueldos del personal: costo empresa de las liquidaciones cargadas; el mes en curso aparece cuando se cargan sus liquidaciones.</p>' : ''}</div>
     <div class="grid dos">
       <div class="card"><h3>Por categoría</h3><div class="sub">${etiquetaPer(r)} · ${lugar}</div>
-        ${tot || totA ? tabla(cats.map(([c, m, a]) => `<tr><td>${esc(c)}</td><td class="r num">${clp(m)}</td><td class="r num">${tot ? pct(m / tot, 0) : '—'}</td><td class="r num">${clp(a)}</td></tr>`), ['Categoría', 'Monto', '%', 'Período ant.'], `<tfoot><tr><td>Total</td><td class="r num">${clp(tot)}</td><td></td><td class="r num">${clp(totA)}</td></tr></tfoot>`) : '<p class="vacio">Sin gastos en el período</p>'}</div>
+        ${tot || totA ? tabla(cats.map(([c, m, a]) => `<tr><td>${esc(c)}</td><td class="r num">${clp(m)}</td><td class="r num">${tot ? pct(m / tot, 0) : '—'}</td><td class="r num">${clp(a)}</td></tr>` + (subs[c] ? filaSub(c, tot) : '')), ['Categoría', 'Monto', '%', 'Período ant.'], `<tfoot><tr><td>Total</td><td class="r num">${clp(tot)}</td><td></td><td class="r num">${clp(totA)}</td></tr></tfoot>`) : '<p class="vacio">Sin gastos en el período</p>'}</div>
       <div class="card"><h3>Por local</h3><div class="sub">${etiquetaPer(r)} · gastos y su peso sobre las ventas del local</div>
         ${tot ? tabla(locs.filter(x => E.local === 'TODOS' || x[0] === E.local).map(([x, m, v]) => `<tr><td>${esc(x)}</td><td class="r num">${clp(m)}</td><td class="r num">${tot ? pct(m / tot, 0) : '—'}</td><td class="r num">${x === LOCAL_EMPRESA ? '—' : v ? pct(m / v) : '—'}</td></tr>`), ['Local', 'Monto', '% del gasto', '% de sus ventas']) : '<p class="vacio">Sin gastos en el período</p>'}</div>
     </div>
+    ${tarjetaIvaGastos(ms, corte)}
     <div class="card" style="margin-top:14px"><h3>Movimientos</h3><div class="sub">${etiquetaPer(r)} · ${lugar} · el más reciente arriba · se registran y anulan en la app (botón Gastos)</div>
-      ${tabla(l.slice().sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0)).map(g => `<tr><td>${fCorta(g[1])} ${g[1].slice(0, 4)}</td><td>${esc(g[2])}</td><td>${esc(g[3])}</td><td>${esc(g[5])}${g[10] === 'CIERRE' ? ' <span class="chip">cierre de día</span>' : ''}</td><td>${esc(g[7])}</td><td class="r num">${clp(g[4])}</td></tr>`), ['Fecha', 'Categoría', 'Local', 'Descripción', 'Registró', 'Monto'], `<tfoot><tr><td colspan="5">Total (${l.length})</td><td class="r num">${clp(tot)}</td></tr></tfoot>`).replace(/<th class="r">(Categoría|Local|Descripción|Registró)<\/th>/g, '<th>$1</th>')}</div>`;
+      ${tabla(l.slice().sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0)).map(g => `<tr><td>${fCorta(g[1])} ${g[1].slice(0, 4)}</td><td>${esc(g[2])}${g[11] ? ' › ' + esc(g[11]) : ''}</td><td>${esc(g[3])}</td><td>${esc(g[5])}${g[10] === 'CIERRE' ? ' <span class="chip">cierre de día</span>' : ''}${g[10] === 'REMU' ? ' <span class="chip">liquidaciones</span>' : ''}${g[12] === 'FACTURA' ? ` <span class="chip">factura · IVA ${clp(g[13] || 0)}</span>` : ''}</td><td>${esc(g[7])}</td><td class="r num">${clp(g[4])}</td></tr>`), ['Fecha', 'Categoría', 'Local', 'Descripción', 'Registró', 'Monto'], `<tfoot><tr><td colspan="5">Total (${l.length})</td><td class="r num">${clp(tot)}</td></tr></tfoot>`).replace(/<th class="r">(Categoría|Local|Descripción|Registró)<\/th>/g, '<th>$1</th>')}</div>`;
   $('contenido').innerHTML = html;
   grafico('gGastos', {
     apilado: true, pctApilado: true,
     data: { labels: ms.map(m => `${MESES[+m.slice(5, 7) - 1]} ${m.slice(2, 4)}`),
-      datasets: G.categorias.map((c, i) => ({ label: c, data: ms.map(m => sum(gastosRango(m, min(finMes(m), corte)).filter(g => g[2] === c)) || null), backgroundColor: COLOR_CAT[i], borderRadius: 3, stack: 'g' })) },
+      datasets: cats0.map((c, i) => ({ label: c, data: ms.map(m => sum(gastosRango(m, min(finMes(m), corte)).filter(g => g[2] === c)) || null), backgroundColor: COLOR_CAT[i], borderRadius: 3, stack: 'g' })) },
   });
 }
-const COLOR_CAT = ['#24425E', '#D08A2E', '#5B7F5E', '#7A4E8C', '#B8322A', '#2F7F8C', '#C9A227', '#8C8F96', '#6B2D3E', '#3E5C3A'];
+const COLOR_CAT = ['#24425E', '#D08A2E', '#5B7F5E', '#7A4E8C', '#B8322A', '#2F7F8C', '#C9A227', '#8C8F96', '#6B2D3E', '#3E5C3A', '#D9668A', '#4A4C52'];
+/* V94 · Control de IVA por mes (toda la empresa): débito de las ventas Bicom, crédito de las facturas de gastos y lo pagado en F29
+   (categoría "IVA"; el F29 que se paga en un mes es el del mes anterior). El crédito de las compras de mercadería no pasa por Gastos. */
+function tarjetaIvaGastos(ms, corte) {
+  const todos = l => l.filter(g => g[8] === 'VIGENTE');
+  const filas = ms.map(m => {
+    const fin = min(finMes(m), corte), l = todos(gastosRango(m, fin, 'TODOS')), t = E.R.demo ? null : totalMes(m.slice(0, 7), 'TODOS');
+    return { m, deb: t && t.nt ? Math.round(t.b - t.nt) : null, cred: l.reduce((s, g) => s + (g[12] === 'FACTURA' ? g[13] || 0 : 0), 0),
+      nf: l.filter(g => g[12] === 'FACTURA').length, f29: l.filter(g => g[2] === 'IVA').reduce((s, g) => s + g[4], 0) };
+  }).reverse();
+  return `<div class="card" style="margin-top:14px"><h3>Control de IVA (F29)</h3><div class="sub">12 meses · toda la empresa · IVA crédito = facturas registradas en Gastos (por la fecha del gasto) · F29 pagado = gastos en la categoría "IVA" (corresponde al mes anterior) · <b>ojo:</b> el crédito de las facturas de compra de mercadería no se registra en Gastos, así que débito − crédito de esta tabla no es el F29 a pagar</div>
+    <div class="tabla"><table><thead><tr><th>Mes</th><th class="r">IVA débito (ventas Bicom)</th><th class="r">IVA crédito (facturas de gastos)</th><th class="r">Facturas</th><th class="r">F29 pagado en el mes</th></tr></thead><tbody>
+    ${filas.map(f => `<tr><td>${fMes(f.m.slice(0, 7))}</td><td class="r num">${f.deb == null ? '—' : clp(f.deb)}</td><td class="r num">${clp(f.cred)}</td><td class="r num">${f.nf}</td><td class="r num">${f.f29 ? clp(f.f29) : '—'}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
 
 function tabClientes(r) {
   const R = E.R;

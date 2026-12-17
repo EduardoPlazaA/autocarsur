@@ -858,7 +858,7 @@
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V93';
+  const VERSION_APP = 'V94';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -1997,8 +1997,12 @@
   function actualizarMenuCotiz(r) { const n = r.porAprobar || 0; $('badgeCotiz').textContent = n; $('badgeCotiz').classList.toggle('hidden', !n); $('subCotiz').textContent = n ? `${n} descuento(s) por aprobar` : 'Cotizaciones en PDF'; }
 
   /* ── Gastos de la empresa (V80 · solo Felipe y Eduardo; el servidor lo valida en cada consulta) ──
-     gasto: [id, fecha, categoría, local, monto, descripción, tiene respaldo, registró, estado, anulación, origen FORM|CIERRE] */
-  const GA = { tab: 'nuevo', datos: null, mes: '', local: 'TODOS', cat: '', comp: null, catSel: '', locSel: '' };
+     gasto: [id, fecha, categoría, local, monto, descripción, tiene respaldo, registró, estado, anulación, origen FORM|CIERRE,
+             subcategoría, documento BOLETA|FACTURA|'', IVA crédito]   (V94: subcategoría de Gastos básicos, boleta o factura e IVA) */
+  const GA = { tab: 'nuevo', datos: null, mes: '', local: 'TODOS', cat: '', comp: null, catSel: '', locSel: '', subSel: '', docSel: '', ivaEditado: false };
+  const gaSubs = (d, c) => ((d.subcategorias || {})[c] || []);
+  const gaLlevaDoc = (d, c) => !!c && !(d.catsSinDoc || []).includes(c);
+  const gaIvaDe = (d, m) => Math.round(m * (d.ivaPct || 19) / (100 + (d.ivaPct || 19)));
   const gaMes = (m, k) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1)); return d.toISOString().slice(0, 7); };
   function abrirGastos(tab) {
     ver('v-gastos'); GA.tab = tab || GA.tab; marcarTabGastos();
@@ -2067,12 +2071,14 @@
     const todos = d.gastos.filter(g => g[1].slice(0, 7) === GA.mes && (GA.local === 'TODOS' || g[3] === GA.local) && (!GA.cat || g[2] === GA.cat))
       .sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0));
     const vig = todos.filter(g => g[8] === 'VIGENTE');
+    const ivaMes = vig.filter(g => g[12] === 'FACTURA').reduce((s, g) => s + (g[13] || 0), 0), nFact = vig.filter(g => g[12] === 'FACTURA').length;
     return filtrosGastos(d) + `<div class="pv-filtro" id="gaFiltroBox"><label for="gaFiltro" class="sub" style="margin:0">Categoría</label><select id="gaFiltro"><option value="">Todas</option>${d.categorias.map(c => `<option${c === GA.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
-      <p class="sub" style="margin:0 0 4px">${vig.length} gasto(s) · ${pesos(sumaG(vig))}${todos.length > vig.length ? ` · ${todos.length - vig.length} anulado(s)` : ''}</p>`
+      <p class="sub" style="margin:0 0 4px">${vig.length} gasto(s) · ${pesos(sumaG(vig))}${todos.length > vig.length ? ` · ${todos.length - vig.length} anulado(s)` : ''}</p>
+      ${d.local ? '' : `<p class="sub" style="margin:0 0 4px"><b>IVA crédito del mes: ${pesos(ivaMes)}</b> · ${nFact} factura(s)${GA.local === 'TODOS' && !GA.cat ? '' : ' (con este filtro)'}</p>`}`
       + (todos.length ? todos.map(g => {
         const an = g[8] === 'ANULADO', cie = g[10] === 'CIERRE';
-        return `<div class="mov${an ? ' anulada' : ''}" style="grid-template-columns:1fr auto"><span class="det">${esc(g[2])} · ${esc(g[3])} ${cie ? '<span class="est cie">Cierre de día</span>' : ''}${an ? '<span class="est anul">Anulado</span>' : ''}
-          <small>${fCorta(g[1])} · ${esc(g[5])} · registró ${esc(g[7])}${an && g[9] ? ` · Anuló ${esc(g[9])}` : ''}</small>
+        return `<div class="mov${an ? ' anulada' : ''}" style="grid-template-columns:1fr auto"><span class="det">${esc(g[2])}${g[11] ? ' › ' + esc(g[11]) : ''} · ${esc(g[3])} ${cie ? '<span class="est cie">Cierre de día</span>' : ''}${an ? '<span class="est anul">Anulado</span>' : ''}
+          <small>${fCorta(g[1])} · ${esc(g[5])} · registró ${esc(g[7])}${g[12] === 'FACTURA' ? ` · Factura, IVA ${pesos(g[13] || 0)}` : g[12] === 'BOLETA' ? ' · Boleta' : ''}${an && g[9] ? ` · Anuló ${esc(g[9])}` : ''}</small>
           ${g[6] ? `<button type="button" class="pv-comp" data-gcomp="${esc(g[0])}">📎 Ver respaldo</button>` : ''}${!an && !cie ? `<button type="button" class="pv-anular" data-ganul="${esc(g[0])}">Anular</button>` : ''}</span>
           <span class="monto">${pesos(g[4])}</span></div>`;
       }).join('') : '<div class="empty">Sin gastos con este filtro</div>');
@@ -2082,6 +2088,9 @@
     return `<div class="field"><label for="gaFecha">Fecha del gasto</label><input type="date" id="gaFecha" value="${hoy}" max="${hoy}"></div>
       <div class="field"><label for="gaMonto">Monto <span class="opt">(con IVA, como se pagó)</span></label><div class="money"><input id="gaMonto" inputmode="numeric" autocomplete="off" placeholder="0"></div></div>
       <div class="field"><label>Categoría</label><div class="chips" id="gaCats">${d.categorias.map((c, i) => `<button type="button" data-gcat="${esc(c)}"${c === GA.catSel ? ' class="on"' : ''}>${d.local ? '' : i + 1 + '. '}${esc(c)}</button>`).join('')}</div></div>
+      <div class="field${gaSubs(d, GA.catSel).length ? '' : ' hidden'}" id="gaSubBox"><label>¿Cuál?</label><div class="chips" id="gaSubs">${gaSubs(d, GA.catSel).map(x => `<button type="button" data-gsub="${esc(x)}"${x === GA.subSel ? ' class="on"' : ''}>${esc(x)}</button>`).join('')}</div></div>
+      <div class="field${gaLlevaDoc(d, GA.catSel) ? '' : ' hidden'}" id="gaDocBox"><label>Documento</label><div class="chips" id="gaDocs">${['BOLETA', 'FACTURA'].map(x => `<button type="button" data-gdoc="${x}"${x === GA.docSel ? ' class="on"' : ''}>${x === 'BOLETA' ? 'Boleta' : 'Factura'}</button>`).join('')}</div></div>
+      <div class="field${gaLlevaDoc(d, GA.catSel) && GA.docSel === 'FACTURA' ? '' : ' hidden'}" id="gaIvaBox"><label for="gaIva">IVA de la factura <span class="opt">(se calcula solo; cámbialo si la factura es exenta o mixta)</span></label><div class="money"><input id="gaIva" inputmode="numeric" autocomplete="off" placeholder="0"></div></div>
       <div class="field"><label>Local</label><div class="chips" id="gaLocs">${d.locales.map(l => `<button type="button" data-glsel="${esc(l)}"${l === GA.locSel ? ' class="on"' : ''}>${esc(l)}</button>`).join('')}</div></div>
       <div class="field"><label for="gaDesc">Descripción</label><textarea id="gaDesc" maxlength="300" placeholder="Qué se pagó y a quién. Ej.: arriendo local Violeta Parra, noviembre"></textarea></div>
       <div class="field"><label>Boleta o respaldo <span class="opt">(opcional · foto o PDF)</span></label><label class="foto" id="gaCompBox"><input type="file" id="gaComp" accept="image/*,application/pdf" hidden><span>📎 Adjuntar foto o PDF</span></label></div>
@@ -2091,20 +2100,36 @@
   function activarNuevoGasto(d) {
     GA.comp = null;
     const fmt = () => { const i = $('gaMonto'), v = i.value.replace(/[^\d]/g, ''); i.value = v ? fmtCLP.format(+v) : ''; GA.tocado = true; };
+    GA.ivaEditado = false;
+    const ivaAuto = () => { if (GA.ivaEditado) return; const m = +$('gaMonto').value.replace(/[^\d]/g, ''); $('gaIva').value = m ? fmtCLP.format(gaIvaDe(d, m)) : ''; };
+    const verDoc = () => { // V94: subcategoría, boleta/factura e IVA según la categoría elegida
+      const subs = gaSubs(d, GA.catSel); if (!subs.includes(GA.subSel)) GA.subSel = '';
+      $('gaSubs').innerHTML = subs.map(x => `<button type="button" data-gsub="${esc(x)}"${x === GA.subSel ? ' class="on"' : ''}>${esc(x)}</button>`).join('');
+      $('gaSubs').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { GA.subSel = b.dataset.gsub; GA.tocado = true; $('gaSubs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
+      $('gaSubBox').classList.toggle('hidden', !subs.length);
+      $('gaDocBox').classList.toggle('hidden', !gaLlevaDoc(d, GA.catSel));
+      $('gaIvaBox').classList.toggle('hidden', !(gaLlevaDoc(d, GA.catSel) && GA.docSel === 'FACTURA'));
+      ivaAuto();
+    };
     $('gaMonto').addEventListener('input', fmt);
+    $('gaMonto').addEventListener('input', ivaAuto);
+    $('gaIva').addEventListener('input', () => { const i = $('gaIva'), v = i.value.replace(/[^\d]/g, ''); i.value = v ? fmtCLP.format(+v) : ''; GA.ivaEditado = true; GA.tocado = true; });
     ['gaFecha', 'gaDesc'].forEach(id => $(id).addEventListener('input', () => { GA.tocado = true; }));
-    $('gaCats').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { GA.catSel = b.dataset.gcat; GA.tocado = true; $('gaCats').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
+    $('gaCats').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { GA.catSel = b.dataset.gcat; GA.tocado = true; $('gaCats').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); verDoc(); }));
+    $('gaDocs').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { GA.docSel = b.dataset.gdoc; GA.tocado = true; $('gaDocs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); verDoc(); }));
+    verDoc();
     $('gaLocs').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { GA.locSel = b.dataset.glsel; GA.tocado = true; $('gaLocs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
     $('gaComp').addEventListener('change', e => leerRespaldoGasto(e.target.files[0]));
     $('gaGuardar').addEventListener('click', () => {
       const monto = +$('gaMonto').value.replace(/[^\d]/g, ''), fecha = $('gaFecha').value, desc = $('gaDesc').value.trim();
-      const falta = !fecha ? 'Elige la fecha del gasto.' : !monto ? 'Ingresa el monto.' : !GA.catSel ? 'Elige la categoría.' : !GA.locSel ? 'Elige el local (o "Empresa (general)").' : desc.length < 3 ? 'Escribe una descripción breve.' : '';
+      const lleva = gaLlevaDoc(d, GA.catSel), fact = lleva && GA.docSel === 'FACTURA', ivaTxt = fact ? $('gaIva').value.replace(/[^\d]/g, '') : '', iva = fact ? (ivaTxt === '' ? gaIvaDe(d, monto) : +ivaTxt) : 0;
+      const falta = !fecha ? 'Elige la fecha del gasto.' : !monto ? 'Ingresa el monto.' : !GA.catSel ? 'Elige la categoría.' : gaSubs(d, GA.catSel).length && !GA.subSel ? `Elige cuál de los ${GA.catSel.toLowerCase()} es (luz, agua, internet…).` : lleva && !GA.docSel ? 'Indica si el gasto vino con boleta o con factura.' : fact && iva > gaIvaDe(d, monto) + 1 ? `El IVA no puede ser mayor que ${pesos(gaIvaDe(d, monto))} (el 19% incluido en el monto).` : !GA.locSel ? 'Elige el local (o "Empresa (general)").' : desc.length < 3 ? 'Escribe una descripción breve.' : '';
       if (falta) return modal('err', 'Falta un dato', falta, '', [{ t: 'Entendido', cls: 'dark' }]);
-      const id = nuevoId();
-      modal('ask', '¿Registrar este gasto?', `${pesos(monto)} · ${GA.catSel} · ${GA.locSel} · ${fCorta(fecha)}`, GA.comp ? 'Con respaldo adjunto.' : 'Sin respaldo adjunto.', [
-        { t: 'Sí, registrar', cls: 'dark', fn: () => api('registrarGasto', S.token, { fecha, categoria: GA.catSel, local: GA.locSel, monto, descripcion: desc, comprobante: GA.comp || undefined, idEnvio: id }).then(r => {
+      const id = nuevoId(), sub = gaSubs(d, GA.catSel).length ? GA.subSel : '';
+      modal('ask', '¿Registrar este gasto?', `${pesos(monto)} · ${GA.catSel}${sub ? ' › ' + sub : ''} · ${GA.locSel} · ${fCorta(fecha)}`, (lleva ? (fact ? `Factura con IVA crédito ${pesos(iva)}. ` : 'Boleta (sin IVA crédito). ') : '') + (GA.comp ? 'Con respaldo adjunto.' : 'Sin respaldo adjunto.'), [
+        { t: 'Sí, registrar', cls: 'dark', fn: () => api('registrarGasto', S.token, { fecha, categoria: GA.catSel, subcategoria: sub, tipoDocumento: lleva ? GA.docSel : '', iva: fact ? iva : '', local: GA.locSel, monto, descripcion: desc, comprobante: GA.comp || undefined, idEnvio: id }).then(r => {
           if (!r.ok) return modal('err', 'No se pudo registrar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
-          GA.datos = r; GA.tocado = false; GA.catSel = ''; GA.locSel = ''; GA.comp = null; pintarGastos();
+          GA.datos = r; GA.tocado = false; GA.catSel = ''; GA.locSel = ''; GA.subSel = ''; GA.docSel = ''; GA.comp = null; pintarGastos();
           modal('ok', '¡Gasto registrado!', r.mensaje, '', [{ t: 'Registrar otro', cls: 'dark' }, { t: 'Ver movimientos', sec: true, fn: () => { GA.tab = 'mov'; GA.mes = fecha.slice(0, 7); marcarTabGastos(); pintarGastos(); } }]);
         }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', textoRed('Sin conexión. Tus datos siguen en el formulario: intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); }) },
         { t: 'Revisar', sec: true },
