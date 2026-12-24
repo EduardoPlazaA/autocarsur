@@ -543,6 +543,178 @@
   }
   @supports not (grid-template-rows: subgrid) { .mes-k small, .kpi small, .rs-grid small { min-height: 2.5em; line-height: 1.25; } }
 </style>
+<script>window.acsTema=function(dash){var g=function(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},m=null;try{m=localStorage.getItem('acs_tema')}catch(e){}
+if(m==='claro'||m==='oscuro')return m;var a=g('acs_sesion'),d=g('acs_dash'),s=dash?(d||a):a,u=s&&s.usuario?s.usuario.id:g('acs_usuario');return u==='T001'||u==='T007'?'oscuro':'claro'};
+document.documentElement.dataset.tema=acsTema(false)</script>
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<style id="piel">
+  /* ═════════ NUEVA IMAGEN · común a la app y al dashboard ═════════
+     Solo presentación: no cambia textos, cálculos ni botones. Sin desenfoques ni sombras animadas (cuidan la velocidad). */
+  @font-face { font-family: "Archivo"; src: url("archivo.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root { --letra: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    --rojo: #C8312B; --verde: #2E8B4E; --ambar: #B26A00; --lado: 252px; --curva: cubic-bezier(.2,.8,.2,1);
+    --fondo: #F1F1F4; --panel: #FFFFFF; --borde: #E3E4E8; --hundido: #F3F3F5; --barra-lado: #0B0B0C;
+    --inverso: #0B0B0C; --inverso-txt: #FFFFFF; --sombra: 0 1px 2px rgba(11,11,12,.04), 0 10px 28px -14px rgba(11,11,12,.18); }
+  html { color-scheme: light; background: var(--fondo); }
+  html[data-tema="oscuro"] { color-scheme: dark;
+    --black: #F4F4F6; --graphite: #E6E7EB; --steel: #C6C9D0; --mute: #9A9EA8; --line: #2B2D33; --bg: #202227; --paper: #17181C;
+    --red: #F2655D; --red-dark: #FF8A83; --red-tint: #3A1B1C; --green: #55C584; --green-tint: #16301F; --amber: #EBAA45; --amber-tint: #35270F;
+    --l0: #4F86B8; --l1: #D08A2E; --l2: #6F9A73; --meta: #A7ABB5;
+    --fondo: #0B0B0C; --panel: linear-gradient(165deg, #1C1D22, #141519); --borde: #2A2C32; --hundido: #202227; --barra-lado: #101114;
+    --inverso: #F4F4F6; --inverso-txt: #0B0B0C; --sombra: inset 0 1px 0 rgba(255,255,255,.05); }
+  body { font-family: var(--letra); background: var(--fondo); min-height: 100vh; min-height: 100dvh; -webkit-font-smoothing: antialiased; }
+  /* Luz de fondo: rojo del sello arriba y azul acero abajo. Es una capa fija: no se vuelve a dibujar al bajar. */
+  html[data-tema="oscuro"] body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(60vw 46vh at 92% -8%, rgba(200,49,43,.30), transparent 70%), radial-gradient(56vw 60vh at 8% 108%, rgba(36,66,94,.55), transparent 70%); }
+  html[data-tema="oscuro"] body { background: transparent; }
+  html[data-tema="oscuro"] { background: #0B0B0C; }
+  button, a, input, select { touch-action: manipulation; }
+  :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+  .card { background: var(--panel); border: 1px solid var(--borde); box-shadow: var(--sombra); }
+  input[type=date], input[type=time] { color: inherit; }
+  input[type=checkbox] { accent-color: var(--rojo); }
+  .cargador .caja { background: var(--paper); border: 1px solid var(--borde); } .cargador p { color: var(--black); } .cargador small { color: var(--mute); }
+  .cargador { background: rgba(6,6,7,.62); }
+  .cargador .pista, html[data-tema="oscuro"] .bar, html[data-tema="oscuro"] .barra { background: var(--line); } .rueda { border-color: var(--line); border-top-color: var(--rojo); }
+  .barra-carga { background: #E5483F; }
+
+  /* Botón claro / oscuro */
+  #pielTema { flex: none; width: 38px; height: 38px; padding: 0; border-radius: 12px; border: 1px solid #34363D; background: #1B1C20; color: #E6E7EB; display: grid; place-items: center; cursor: pointer; transition: background-color .15s; }
+  #pielTema:hover { background: #2A2C32; } #pielTema svg { width: 18px; height: 18px; }
+  #pielTema .luna { display: none; } html[data-tema="claro"] #pielTema .luna { display: block; } html[data-tema="claro"] #pielTema .sol { display: none; }
+
+  /* Entrada suave: solo cuando la persona cambia de pantalla, nunca en las actualizaciones automáticas */
+  @keyframes piel-sube { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes piel-crece { from { transform: scaleX(0); } }
+  @keyframes piel-abre { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+  /* Lista lateral (computador) */
+  .piel-item { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; color: #B9BCC5;
+    font-family: inherit; font-size: 14.5px; font-weight: 550; text-align: left; text-decoration: none; cursor: pointer; transition: background-color .15s, color .15s; }
+  .piel-item svg { width: 19px; height: 19px; flex: none; opacity: .85; }
+  .piel-item:hover { background: #1F2126; color: #fff; }
+  .piel-item.on { background: var(--rojo); color: #fff; } .piel-item.on svg { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .rueda { animation: girar 1.6s linear infinite !important; } }
+
+  /* ═════════ App ═════════ */
+  header { background: linear-gradient(120deg, #0B0B0C 45%, #2A1213 100%); padding-top: max(16px, env(safe-area-inset-top)); }
+  html[data-tema="oscuro"] header { background: transparent; }
+  .brand b { font-weight: 750; letter-spacing: 1.6px; }
+  .clock b { font-weight: 650; font-size: 23px; letter-spacing: -.3px; } .top { gap: 10px; }
+  .card { border-radius: 22px; }
+  h2 { font-weight: 700; letter-spacing: -.3px; font-size: 22px; }
+  html[data-tema="oscuro"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23C6C9D0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+  input, select, textarea { border-width: 1px; border-radius: 12px; } html[data-tema="oscuro"] :is(input, select, textarea) { background-color: #111215; border-color: #34363D; }
+  input:focus, select:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(200,49,43,.2); }
+  ::placeholder { color: var(--mute); opacity: .8; }
+
+  /* Ingreso */
+  .name-btn { border-width: 1px; border-radius: 16px; padding: 13px 14px; transition: border-color .15s, background-color .15s; } .name-btn:hover { border-color: var(--rojo); }
+  .avatar { background: var(--rojo); color: #fff; }
+  .key { border-radius: 18px; background: var(--hundido); font-weight: 550; font-size: 25px; } .key:hover:not(:disabled) { background: var(--line); }
+  .dot { border-color: var(--mute); } .dot.on { background: var(--rojo); border-color: var(--rojo); }
+
+  /* Fondos que antes usaban el negro como color */
+  .local-pick button[aria-pressed="true"], .chips button.on, .rs-tip, .totalbar:not(.claro), .co-acc .pdf { background: var(--inverso); border-color: var(--inverso); color: var(--inverso-txt); }
+  .primary { background: var(--rojo); border-radius: 16px; font-weight: 700; transition: filter .15s, transform .1s; } .primary:hover:not(:disabled) { filter: brightness(1.1); } .primary:active { transform: scale(.985); }
+  .primary.dark { background: var(--inverso); color: var(--inverso-txt); box-shadow: none; } html[data-tema="oscuro"] .primary.dark { background: var(--rojo); color: #fff; }
+  .primary.green, .btn-conf, .ti-sol .acc .si, .est.ok:not(#pvContenido .est) { background: var(--verde); color: #fff; }
+  .btn-conf:disabled { background: var(--line); color: var(--mute); }
+  .badge, .segtab .cuenta, .est.venc, .est.rech, .rs-barras i.sel { background: var(--rojo); color: #fff; } .pend-todo { background: var(--ambar); }
+  .est.env { background: color-mix(in srgb, #4F86B8 22%, transparent); color: var(--steel); }
+  .pv-cplazo { background: var(--paper); }
+  .rs-barras i { background: #4F86B8; } .ti-cal .d.inh { background: transparent; box-shadow: inset 0 0 0 1px var(--line); } .ti-cal .d.inh.hoy { box-shadow: inset 0 0 0 2px var(--red); } .ti-mini .g span.inh { background: var(--line); }
+  .segtab { border-radius: 14px; background: var(--hundido); } .segtab button { border-radius: 11px; font-weight: 600; transition: background-color .15s, color .15s; }
+  html[data-tema="oscuro"] .segtab button.on { background: #3A3D45; }
+  .chips button, .local-pick button, .secondary, .act-btn { border-width: 1px; font-weight: 600; }
+  .saludo-dia:not(.ANO_NUEVO) b { color: #1F5C3A; } .saludo-dia:not(.ANO_NUEVO) p, .saludo-dia:not(.ANO_NUEVO) .cerrar { color: #2C2E34; } /* sus fondos son claros en ambos modos */
+  .ti-mini, .co-item { border-width: 1px; }
+
+  /* Dinero y locales */
+  .franja > div, .mes-k, .kpi, .op-loc, .rs-bloque, .tu-resumen, .ti-saldo { background: var(--hundido); border-radius: 16px; }
+  .franja b, .op-loc b, .mes-k b, .rs-grande, .kpi b { letter-spacing: -.5px; font-weight: 700; }
+  .op-loc { position: relative; padding: 14px 14px 22px; }
+  .op-est { display: inline-flex; align-items: center; gap: 6px; } .op-est::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .op-loc b { font-size: 26px; }
+  .piel-avance { position: absolute; left: 14px; right: 14px; bottom: 10px; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .piel-avance i { display: block; height: 100%; border-radius: 3px; background: #4F86B8; }
+
+  /* Botones del menú: mismo color de cada función, con profundidad */
+  .t-in { --c: #2E8B4E; } .t-out { --c: #C8312B; } .t-close { --c: #3A3C43; } .t-docs { --c: #6B6F78; } .t-dash, .t-res { --c: #24425E; } .t-turnos { --c: #3D4F3A; } .t-tiempo { --c: #2F5D62; }
+  .t-efec { --c: #2E8B4E; } .t-prov { --c: #5A3E2B; } .t-gastos { --c: #6B2D3E; } .t-cotiz { --c: #1F4E5F; } .t-corr { --c: #2C2E34; }
+  .tile { border-radius: 20px; font-weight: 650; box-shadow: none; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 88%, #fff), var(--c)); transition: transform .15s var(--curva), filter .15s; }
+  .tile:hover { filter: brightness(1.12); } .tile small { font-weight: 450; opacity: .88; }
+  .tile svg { box-sizing: border-box; width: 44px; height: 44px; padding: 10px; border-radius: 13px; background: rgba(255,255,255,.16); margin-bottom: 10px; flex: none; }
+  .tile:is(.ancho, .t-dash, .t-efec) svg { margin-bottom: 0; }
+  .t-docs { color: var(--black); background: var(--paper); border: 1px solid var(--borde); } .t-docs svg { background: var(--hundido); }
+  html[data-tema="oscuro"] .tile:not(.t-in):not(.t-out) { color: #F4F4F6; border: 1px solid color-mix(in srgb, var(--c) 60%, #4A4D55); background: linear-gradient(150deg, color-mix(in srgb, var(--c) 72%, #1C1D22), color-mix(in srgb, var(--c) 26%, #141519)); }
+  html[data-tema="oscuro"] .tile:not(.t-in):not(.t-out) svg { background: color-mix(in srgb, var(--c) 72%, #fff 12%); }
+  .badge { font-weight: 700; box-shadow: 0 0 0 3px rgba(0,0,0,.18); }
+
+  body.piel-entra main > section:not(.hidden) { animation: piel-sube .28s var(--curva) both; }
+  #pielNav { display: none; }
+
+  /* ── Computador ── */
+  @media (min-width: 1100px) {
+    /* Ingreso: el sello a la izquierda, los nombres o el PIN a la derecha */
+    body:not(.piel-nav) header { position: fixed; inset: 0 54% 0 0; display: grid; place-items: center; background: radial-gradient(70% 50% at 50% 46%, #3B1516, #0B0B0C 75%); border-right: 1px solid #24262B; }
+    body:not(.piel-nav) .top { flex-direction: column; text-align: center; gap: 18px; }
+    body:not(.piel-nav) .logo { width: min(280px, 24vw); height: min(280px, 24vw); box-shadow: none; background: url("icono-512.png") center / 104%; } body:not(.piel-nav) .logo img { opacity: 0; }
+    body:not(.piel-nav) .brand { flex: none; } body:not(.piel-nav) .brand b { font-size: 30px; letter-spacing: 4px; } body:not(.piel-nav) .brand small { font-size: 15px; margin-top: 4px; }
+    body:not(.piel-nav) .clock { text-align: center; } body:not(.piel-nav) .clock b { font-size: 20px; } body:not(.piel-nav) .clock small { font-size: 13px; }
+    body:not(.piel-nav) main { margin: 0 0 0 46%; max-width: none; min-height: 100vh; display: grid; place-items: center; padding: 40px 6%; }
+    body:not(.piel-nav) main > section { width: 100%; max-width: 560px; margin: 0; padding: 32px; }
+    body:not(.piel-nav) .names { grid-template-columns: 1fr; } body:not(.piel-nav) footer { display: none; }
+
+    /* Dentro: barra lateral fija con todas las funciones y el contenido usando el resto de la pantalla */
+    body.piel-nav { padding-left: var(--lado); }
+    body.piel-nav::after { content: ""; position: fixed; inset: 0 auto 0 0; width: var(--lado); z-index: 5; background: var(--barra-lado); border-right: 1px solid #24262B; }
+    body.piel-nav header { position: fixed; z-index: 7; top: 0; left: 0; width: var(--lado); height: 84px; padding: 20px 18px 0; background: none; }
+    body.piel-nav header .top { max-width: none; } body.piel-nav .logo { width: 44px; height: 44px; } body.piel-nav .brand b { font-size: 15px; letter-spacing: 1.2px; } body.piel-nav .brand small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    body.piel-nav .clock { position: fixed; top: 24px; right: 92px; color: var(--black); } body.piel-nav .clock small { color: var(--mute); }
+    body.piel-nav #pielTema { position: fixed; top: 25px; right: 36px; }
+    #pielNav { position: fixed; z-index: 6; top: 92px; bottom: 0; left: 0; width: var(--lado); padding: 6px 14px 20px; overflow-y: auto; scrollbar-width: none; }
+    body.piel-nav #pielNav { display: flex; flex-direction: column; gap: 3px; }
+    #pielNav .n { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--rojo); color: #fff; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; } #pielNav .on .n { background: #fff; color: var(--rojo); }
+    #pielNav .corte { height: 1px; background: #26282E; margin: 9px 10px; flex: none; }
+
+    body.piel-nav main, body.piel-nav.en-menu main { max-width: 1680px; margin: 0 auto; padding: 24px 36px 40px; }
+    body.piel-nav main > section.card { max-width: 1280px; margin-left: auto; margin-right: auto; margin-top: 58px; padding: 30px 34px; }
+    body.piel-nav main > section.card > .back { position: absolute; margin-top: -72px; margin-left: -34px; }
+
+    /* Inicio: saludo, dinero y locales a todo el ancho; abajo, los botones */
+    body.piel-nav.en-menu #v-menu:not(.hidden) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: none; gap: 20px; align-items: start; }
+    body.piel-nav.en-menu #v-menu > * { grid-column: 1 / -1; grid-row: auto; margin-bottom: 0; }
+    body.piel-nav.en-menu #v-menu > .card:first-child { grid-column: 1 / -1; grid-row: auto; padding: 0; background: none; border: 0; box-shadow: none; column-gap: 16px; }
+    body.en-menu .hello { justify-content: flex-start; align-items: center; min-height: 46px; padding-right: 210px; gap: 22px; margin-bottom: 8px; } body.en-menu .hello h2 { font-size: 34px; letter-spacing: -1px; } body.en-menu .hello-acc { flex-direction: row; align-items: center; gap: 18px; } body.en-menu .hello > div:first-child { display: flex; align-items: center; gap: 16px; } body.en-menu .status { margin-top: 4px; }
+    body.en-menu .local-pick { max-width: 460px; }
+    body.en-menu .franja { column-gap: 16px; } body.en-menu :is(.franja > div, .op-loc) { background: var(--panel); border: 1px solid var(--borde); box-shadow: var(--sombra); border-radius: 22px; }
+    body.en-menu .franja > div { padding: 18px 20px; } body.en-menu .franja b { font-size: 28px; }
+    body.en-menu .opHoy { margin-top: 22px; } body.en-menu .op-cab { flex-direction: row; align-items: baseline; gap: 12px; font-size: 17px; }
+    body.en-menu .op-grid { column-gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 12px; } body.en-menu .op-loc { padding: 20px 22px 34px; margin-bottom: 0; }
+    body.en-menu .op-loc b { font-size: 40px; letter-spacing: -1.4px; line-height: 1.15; } body.en-menu .op-loc small { font-size: 14px; } body.en-menu .piel-avance { left: 22px; right: 22px; bottom: 18px; height: 7px; }
+    body.en-menu .op-loc > .op-est { position: absolute; right: 22px; top: 21px; font-size: 13px; }
+    body.piel-nav.en-menu #v-menu > .menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); grid-auto-rows: auto; gap: 14px; align-self: start; }
+    body.piel-nav.en-menu #v-menu > .menu .tile, body.piel-nav.en-menu #v-menu > .menu .tile:is(.ancho, .t-dash, .t-efec) { grid-column: auto; min-height: 138px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 18px; }
+    body.piel-nav.en-menu #v-menu > .menu .tile.hidden { display: none; }
+    body.piel-nav.en-menu #v-menu > .card:first-child { order: 0; } body.piel-nav.en-menu #v-menu > #cardMes { order: 1; grid-row: auto; } body.piel-nav.en-menu #v-menu > #avisoCierre { order: 2; grid-row: auto; } body.piel-nav.en-menu #v-menu > .menu { order: 3; }
+    body.piel-nav.en-menu .tile:hover { transform: translateY(-3px); }
+    body.en-menu #cardMes .mes-grid { grid-template-columns: repeat(2, minmax(0, 260px)); }
+
+    /* Cotizaciones y Mi resumen: dos columnas */
+    #coCont { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; align-content: start; } #coCont > * { grid-column: 1 / -1; } #coCont > .co-card, #coCont > .field:has(> #coNombre, > #coTel, > #coRut, > #coCorreo) { grid-column: auto; }
+    #rsCont:has(> .rs-bloque) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; } #rsCont > :not(.rs-bloque) { grid-column: 1 / -1; } #rsCont > .rs-bloque { margin: 0; padding: 20px; height: 100%; } #rsCont .rs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    /* Turnos: la semana completa en siete columnas */
+    #tuCont:has(.tu-dia) { grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 10px; row-gap: 10px; }
+    #tuCont > .tu-resumen { order: -2; } #tuCont > .tu-dia { border: 1px solid var(--borde); border-radius: 16px; padding: 12px 10px; background: var(--hundido); }
+    #tuCont > .tu-dia.hoy { border-color: var(--red); } #tuCont .tu-p { background: var(--paper); grid-template-columns: 1fr; } #tuCont .tu-p.cambio { background: var(--amber-tint); } #tuCont .tu-p b { font-size: 14px; }
+    #tuCont > .tu-dia:has(.tu-editor) { grid-column: 1 / -1; order: -1; padding: 18px; }
+    body.piel-nav #v-turnos.card { max-width: 1680px; }
+  }
+  @media (min-width: 1100px) and (max-height: 760px) { .piel-item { padding: 7px 12px; } }
+</style>
 </head>
 <body>
 <header>
@@ -846,6 +1018,112 @@
   <div class="caja"><div class="rueda" aria-hidden="true"></div><p id="cargaTxt">Cargando…</p><div class="pista" aria-hidden="true"><i id="cargaBarra"></i></div><small id="cargaSub"></small></div>
 </div>
 
+<script id="pielJs">
+/* ═════════ NUEVA IMAGEN · presentación ═════════
+   No lee ni cambia datos, cálculos ni permisos. Los botones laterales aprietan los botones originales de la app. */
+(function () {
+  'use strict';
+  const raiz = document.documentElement, cuerpo = document.body, $ = id => document.getElementById(id);
+  const oscuro = () => raiz.dataset.tema !== 'claro';
+  const graficos = new Set();
+
+  /* ── Claro / oscuro (se recuerda en cada equipo) ── */
+  const boton = document.createElement('button');
+  boton.id = 'pielTema'; boton.type = 'button'; boton.title = 'Cambiar entre modo claro y oscuro'; boton.setAttribute('aria-label', boton.title);
+  boton.innerHTML = '<svg class="sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg><svg class="luna" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
+  const salto = document.querySelector('header .der .salto'); // en el dashboard va junto a "Salir"
+  if (salto) salto.before(boton); else document.querySelector('header .top').appendChild(boton);
+  function ponerTema(t) { raiz.dataset.tema = t; graficos.forEach(c => c.draw()); }
+  boton.onclick = () => { const t = oscuro() ? 'claro' : 'oscuro'; try { localStorage.setItem('acs_tema', t); } catch (e) {} ponerTema(t); };
+  window.addEventListener('storage', e => { if (e.key === 'acs_tema' && e.newValue) ponerTema(e.newValue); });
+  const temaDeQuien = () => { const t = window.acsTema(!$('v-menu')); if (t !== raiz.dataset.tema) ponerTema(t); }; // al ingresar o salir: el modo de esa persona, salvo que haya elegido uno
+
+  /* ── Entrada suave al cambiar de pantalla ── */
+  let tEntra = null;
+  function entrar() { clearTimeout(tEntra); cuerpo.classList.remove('piel-entra'); void cuerpo.offsetWidth; cuerpo.classList.add('piel-entra'); tEntra = setTimeout(() => cuerpo.classList.remove('piel-entra'), 800); }
+
+  if ($('v-menu')) app(); else tablero();
+
+  /* ═══ App ═══ */
+  function app() {
+    const VISTA = { CIERRE: 'v-cierre', DOCS: 'v-docs', EFECTIVO: 'v-efectivo', PROVEEDORES: 'v-prov', CORREGIR: 'v-corr', RESUMEN: 'v-res', TURNOS: 'v-turnos', TIEMPO: 'v-tiempo', GASTOS: 'v-gastos', COTIZAR: 'v-cotiz' };
+    const nav = document.createElement('nav'); nav.id = 'pielNav'; nav.setAttribute('aria-label', 'Funciones');
+    const poner = (svg, texto, alTocar) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'piel-item'; b.innerHTML = svg;
+      const s = document.createElement('span'), n = document.createElement('span'); s.textContent = texto; n.className = 'n hidden'; b.append(s, n);
+      b.addEventListener('click', alTocar); nav.appendChild(b); return b;
+    };
+    const inicio = poner('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/></svg>', 'Inicio', () => $('btnLogo').click());
+    nav.appendChild(Object.assign(document.createElement('div'), { className: 'corte' }));
+    const pares = [...document.querySelectorAll('.menu .tile')].map(t => {
+      const texto = [...t.querySelector('span:not(.badge)').childNodes].find(x => x.nodeType === 3).textContent.trim();
+      return { t, b: poner(t.querySelector('svg').outerHTML, texto, () => { if (!t.classList.contains('t-dash')) $('btnLogo').click(); t.click(); }) }; // pasa por el inicio, igual que "← Menú"
+    });
+    cuerpo.insertBefore(nav, document.querySelector('main'));
+
+    let vista = '';
+    function pintar() {
+      const v = [...document.querySelectorAll('main > section')].find(s => !s.classList.contains('hidden')), id = v ? v.id : '';
+      cuerpo.classList.toggle('piel-nav', !!id && id !== 'v-nombres' && id !== 'v-pin');
+      inicio.classList.toggle('on', id === 'v-menu');
+      pares.forEach(({ t, b }) => {
+        const g = t.querySelector('.badge'), n = b.lastChild;
+        b.classList.toggle('hidden', t.classList.contains('hidden')); b.classList.toggle('on', !!id && VISTA[t.dataset.accion] === id);
+        n.classList.toggle('hidden', !g || g.classList.contains('hidden')); if (g && n.textContent !== g.textContent) n.textContent = g.textContent;
+      });
+      if (id !== vista) { vista = id; temaDeQuien(); entrar(); }
+    }
+    let pedido = 0;
+    const avisar = () => { if (!pedido) pedido = requestAnimationFrame(() => { pedido = 0; pintar(); }); };
+    const ob = new MutationObserver(avisar), que = { attributes: true, attributeFilter: ['class'] };
+    document.querySelectorAll('main > section').forEach(s => ob.observe(s, que));
+    pares.forEach(({ t }) => { ob.observe(t, que); const g = t.querySelector('.badge'); if (g) { ob.observe(g, que); ob.observe(g, { childList: true }); } });
+    pintar();
+
+    /* Barra de avance de cada local: usa el mismo "% de la meta" que ya escribe la app */
+    new MutationObserver(() => $('opGrid').querySelectorAll('.op-loc:not(.op-alerta)').forEach(d => {
+      if (d.querySelector('.piel-avance')) return;
+      const m = [...d.querySelectorAll('em')].map(e => /^(\d+)% de la meta/.exec(e.textContent)).find(Boolean); if (!m) return;
+      const p = document.createElement('div'); p.className = 'piel-avance'; p.setAttribute('aria-hidden', 'true');
+      p.innerHTML = `<i style="width:${Math.min(100, +m[1])}%${+m[1] >= 100 ? ';background:var(--verde)' : ''}"></i>`; d.appendChild(p);
+    })).observe($('opGrid'), { childList: true });
+  }
+
+  /* ═══ Dashboard ═══ */
+  function tablero() {
+    const enMarco = window.self !== window.top; // "Resumen locales" abre el dashboard dentro de la app: ahí no lleva barra lateral
+    const lado = () => { cuerpo.classList.toggle('piel-lado', !enMarco && !$('vDash').classList.contains('hidden')); temaDeQuien(); };
+    new MutationObserver(lado).observe($('vDash'), { attributes: true, attributeFilter: ['class'] }); lado();
+    const T = { resumen: '<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z"/>', ventas: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>', productos: '<path d="M12 3l9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+      caja: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>', equipo: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18.5 14.5a6 6 0 0 1 3 5.5"/>',
+      efectivo: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', compras: '<path d="M1 4h13v12H1z"/><path d="M14 8h4l4 4v4h-8"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/>', clientes: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+      vacaciones: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>', remu: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>', gastos: '<path d="M4 3h16v18l-3-2-3 2-2-2-2 2-3-2-3 2z"/><path d="M8 8h8M8 12h8"/>' };
+    document.querySelectorAll('#tabs button').forEach(b => b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${T[b.dataset.t] || ''}</svg>`));
+    document.addEventListener('click', e => { const b = e.target.closest('#tabs button, #segPeriodo button, #ant, #sig'); if (!b) return; if (b.dataset.t) window.scrollTo(0, 0); entrar(); }, true);
+
+    /* Colores de los gráficos en modo oscuro: se cambian al momento de pintar; los datos del gráfico no se tocan */
+    const NOCHE = { '#24425E': '#4F86B8', 'rgba(36,66,94,.08)': 'rgba(79,134,184,.20)', '#5B7F5E': '#6F9A73', '#7A4E8C': '#A678BB', '#6B2D3E': '#A9506A', '#3E5C3A': '#6C9A66', '#4A4C52': '#7D818B', '#2E8B4E': '#3FA868', '#B8322A': '#E5483F', '#C8312B': '#E5483F',
+      '#6B6F78': '#9A9EA8', '#EEEFF2': 'rgba(255,255,255,.07)', '#3A3C43': '#DADCE1', '#8A8F98': '#A7ABB5', '#C9CCD3': '#555963', 'rgba(0,0,0,0.1)': 'rgba(255,255,255,.12)' };
+    const base = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+    const propiedad = n => Object.getOwnPropertyDescriptor(base, n);
+    function vestir(ctx) {
+      if (ctx.__piel) return; ctx.__piel = true;
+      ['fillStyle', 'strokeStyle'].forEach(n => { const d = propiedad(n); Object.defineProperty(ctx, n, { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, (oscuro() && NOCHE[v]) || v); } }); });
+      const f = propiedad('font'); Object.defineProperty(ctx, 'font', { configurable: true, get() { return f.get.call(this); }, set(v) { f.set.call(this, String(v).replace('-apple-system,', 'Archivo, -apple-system,')); } });
+    }
+    let Chart;
+    if (base) Object.defineProperty(window, 'Chart', { configurable: true, get: () => Chart, set(C) {
+      Chart = C;
+      try {
+        C.defaults.font.family = 'Archivo, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+        C.register({ id: 'piel',
+          beforeInit(c) { vestir(c.ctx); graficos.add(c); c.data.datasets.forEach(d => { if (d.backgroundColor && !d.hoverBackgroundColor) d.hoverBackgroundColor = d.backgroundColor; }); },
+          afterDestroy(c) { graficos.delete(c); } });
+      } catch (e) { /* si algo falla, el gráfico se ve con sus colores de siempre */ }
+    } });
+  }
+})();
+</script>
 <script>
 (function () {
   'use strict';
@@ -858,7 +1136,7 @@
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V95';
+  const VERSION_APP = 'V96';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();

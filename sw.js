@@ -7,7 +7,7 @@
  * Las consultas a Apps Script (POST) y todo lo de Google nunca pasan por aquí: los datos siempre vienen del servidor.
  */
 const CACHE = 'acs-v2'; // subir el número al cambiar este archivo de forma importante
-const BASE = ['./', './index.html', './dashboard.html', './manifest.webmanifest', './logo.jpg', './apple-touch-icon.png', './icono-192.png', './icono-512.png'];
+const BASE = ['./', './index.html', './dashboard.html', './manifest.webmanifest', './logo.jpg', './archivo.woff2', './apple-touch-icon.png', './icono-192.png', './icono-512.png'];
 const ESPERA_RED_MS = 3000;
 
 self.addEventListener('install', e => {
