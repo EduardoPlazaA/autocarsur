@@ -875,7 +875,7 @@ const histEn = r => !!(r && E.R && E.R.finHistorico && r.ini <= E.R.finHistorico
 function expandirFilas(R) {
   sumarHistorico(R);
   if (R.cierres.length && Array.isArray(R.cierres[0])) {
-    R.cierres = R.cierres.map(c => ({ f: c[0], h: c[1], l: c[2], resp: c[3], saldo: c[4], ventas: c[5], ppto: c[6], visitas: c[7], sinCompra: c[8], obs: c[9], ubic: c[10], corr: c[11] || '', ret: c[13] || 0, gastos: c[14] == null ? null : c[14], detGastos: c[15] || '', fotoG: !!c[16] }));
+    R.cierres = R.cierres.map(c => ({ f: c[0], h: c[1], l: c[2], resp: c[3], saldo: c[4], ventas: c[5], ppto: c[6], visitas: c[7], sinCompra: c[8], obs: c[9], ubic: c[10], corr: c[11] || '', ret: c[13] || 0, gastos: c[14] == null ? null : c[14], detGastos: c[15] || '', fotoG: !!c[16], chx: c[17] == null ? null : c[17] }));
   }
   if (R.marcajes.length && Array.isArray(R.marcajes[0])) {
     const n = R.nombres || {};
@@ -1602,12 +1602,13 @@ function tabCaja(r) {
   html += tablaCuadre(r);
   html += `<div class="card" style="margin-bottom:14px"><h3>Cierres de día</h3><div class="sub">${esc(etiquetaRango(E.per, r))} · la diferencia compara lo declarado en el cierre con la venta de Bicom</div>
     ${cie.length ? `<div class="tabla"><table><thead><tr><th>Fecha</th><th>Local</th><th>Responsable</th><th class="r">Declarado</th><th class="r">Bicom</th><th class="r">Diferencia</th>
-      <th class="r">Saldo caja</th><th class="r">Meta</th><th class="r">Visitas</th><th class="r">Conv.</th><th>Ubicación</th><th>Observaciones</th></tr></thead><tbody>
+      <th class="r">Saldo caja</th><th class="r">Meta</th><th class="r">Visitas</th><th class="r">Conv.</th><th class="r" title="Clientes de Chilexpress anotados en el cierre (solo Gabriela Mistral). No entran en visitas ni conversión.">Chilexpress</th><th>Ubicación</th><th>Observaciones</th></tr></thead><tbody>
     ${cie.map(c => `<tr><td>${DIAS[dsem(c.f)]} ${fCorta(c.f)} <small style="color:var(--mute)">${c.h}</small></td><td>${esc(c.l)}</td><td>${esc(c.resp)}</td>
       <td class="r num">${clp(c.ventas)}</td><td class="r num">${c.bicom == null ? '—' : clp(c.bicom)}</td>
       <td class="r num">${c.bicom == null ? '—' : `<span class="chip ${Math.abs(c.dif) > R.tolerancia ? 'down' : 'neu'}">${c.dif > 0 ? '+' : ''}${clp(c.dif)}</span>`}</td>
       <td class="r num">${clp(c.saldo)}</td><td class="r num">${c.ppto ? pct(c.ventas / c.ppto, 0) : '—'}</td><td class="r num">${ent(c.visitas)}</td>
       <td class="r num">${c.visitas ? pct((c.visitas - c.sinCompra) / c.visitas, 0) : '—'}</td>
+      <td class="r num">${c.chx == null ? '—' : ent(c.chx)}</td>
       <td>${c.ubic === 'EN LOCAL' ? '<span class="chip up">En local</span>' : c.ubic === 'DASHBOARD' ? '<span class="chip neu">Dashboard</span>' : `<span class="chip warn">${esc(c.ubic || '—')}</span>`}</td>
       <td class="obs">${esc(c.obs)}${c.corr ? `<br><span class="chip warn" title="${esc(c.corr)}">Corregido</span> <small style="color:var(--mute)">${esc(c.corr)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vacio">Sin cierres en el período</p>'}</div>`;
   const cierra = !!(R.permisos && R.permisos.cierraLocal);
@@ -1623,6 +1624,7 @@ function tabCaja(r) {
 
 /* ═══════════════ Caja y cierres › Cerrar un local (V84 · Felipe y Eduardo) ═══════════════
    Para el día que nadie cerró: mismos datos que el cierre de la app, sin GPS. Muestra lo que dice Bicom como ayuda. */
+const LOCAL_CHILEXPRESS = 'Gabriela Mistral'; // V97: clientes de Chilexpress, solo informativo
 function cardCierreDash() {
   const R = E.R, locs = R.locales || [];
   return `<div class="card" id="clCard" style="margin-top:14px"><h3>Cerrar un local</h3>
@@ -1643,6 +1645,7 @@ function cardCierreDash() {
         <label>Saldo en caja $ <input type="number" min="0" step="1" inputmode="numeric" id="clS" style="width:120px"></label>
         <label>Visitas <input type="number" min="0" step="1" inputmode="numeric" id="clVi" value="0" style="width:80px"></label>
         <label>Con compra <input type="number" min="0" step="1" inputmode="numeric" id="clVc" value="0" style="width:80px"></label>
+        <label id="clChB" style="display:none">Clientes de Chilexpress <input type="number" min="0" step="1" inputmode="numeric" id="clCh" placeholder="0" style="width:80px"></label>
       </div>
       <div class="pago-fila">
         <input type="text" id="clM" maxlength="300" placeholder="Motivo (ej.: Leandro no hizo el cierre; conté la caja el 9/12)" style="flex:1;min-width:240px">
@@ -1664,7 +1667,7 @@ function activarCierreDash() {
   const num = id => $(id).value.trim(), ayuda = () => {
     const f = $('clF').value, l = $('clL').value, a = ayudaCierreDash(f, l, +num('clG') || 0, +num('clR') || 0);
     const hecho = R => R.cierres.some(c => c.f === f && c.l === l);
-    $('clGD').style.display = +num('clG') > 0 ? '' : 'none';
+    $('clGD').style.display = +num('clG') > 0 ? '' : 'none'; $('clChB').style.display = l === LOCAL_CHILEXPRESS ? '' : 'none';
     $('clAyuda').innerHTML = hecho(E.R) ? `<span class="chip warn">${esc(l)} ya tiene cierre ese día</span>`
       : `Bicom ese día: venta ${a.venta == null ? '—' : `<b>${clp(a.venta)}</b>`}${a.venta ? ` <button type="button" class="dcli-ed" id="clUsar">Usar</button>` : ''} · efectivo cobrado ${clp(a.efectivo)}`
         + (a.ant ? ` · saldo que debería quedar en caja: <b>${clp(a.esperado)}</b> <small>(cierre anterior ${fCorta(a.ant.f)}: ${clp(a.ant.saldo)})</small>` : '');
@@ -1680,10 +1683,12 @@ function activarCierreDash() {
   $('clOk').onclick = async () => {
     const d = { fecha: $('clF').value, local: $('clL').value, ventasDia: num('clV'), retiroEfectivo: num('clR'), saldoCaja: num('clS'),
       gastosEfectivo: num('clG') || '0', detalleGastos: $('clGD').value.trim(), visitas: num('clVi') || '0', visitasConCompra: num('clVc') || '0', motivo: $('clM').value.trim() };
+    if (d.local === LOCAL_CHILEXPRESS) d.clientesChilexpress = num('clCh');
     if (!d.fecha || !d.local) return aviso('Elige el día y el local.', true);
     for (const [k, t] of [['ventasDia', 'las ventas del día'], ['retiroEfectivo', 'el retiro (0 si no hubo)'], ['saldoCaja', 'el saldo en caja']])
       if (!/^\d+$/.test(d[k])) return aviso('Escribe ' + t + ' (número entero, sin puntos).', true);
     if (+d.visitasConCompra > +d.visitas) return aviso('Las visitas con compra no pueden ser más que las visitas.', true);
+    if (d.local === LOCAL_CHILEXPRESS && !/^\d{1,5}$/.test(d.clientesChilexpress)) return aviso('Escribe los clientes de Chilexpress (0 si no hubo).', true);
     if (+d.gastosEfectivo > 0 && d.detalleGastos.length < 3) return aviso('Escribe en qué se gastó el efectivo.', true);
     if (d.motivo.length < 5) return aviso('Escribe por qué cierras tú (al menos 5 letras).', true);
     const g = $('clOk'); g.disabled = true; aviso('Guardando…');
@@ -2458,7 +2463,7 @@ function generarDemo(R) {
     const visitas = Math.round(n / azar(0.62, 0.8));
     const meta = (R.ppto.find(p => p[0] === f && p[1] === l) || [])[2] || 0;
     R.cierres.push({ f, h: hhmm(azar(19 * 60 + 5, 19 * 60 + 50)), l, resp: elegir(vs), saldo: Math.round(v * azar(0.18, 0.3) / 100) * 100, ventas: decl,
-      ppto: meta, visitas, sinCompra: visitas - n, obs: rnd() < 0.1 ? elegir(OBS) : '', ubic: rnd() < 0.97 ? 'EN LOCAL' : 'FUERA DE RANGO' });
+      ppto: meta, visitas, sinCompra: visitas - n, obs: rnd() < 0.1 ? elegir(OBS) : '', ubic: rnd() < 0.97 ? 'EN LOCAL' : 'FUERA DE RANGO', chx: l === LOCAL_CHILEXPRESS && f >= sumar(R.hoy, -20) ? n % 9 : null });
   });
 
   // Marcajes de los últimos 90 días (y hoy hasta la hora actual)

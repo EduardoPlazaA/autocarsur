@@ -674,6 +674,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
     body.piel-nav header .top { max-width: none; } body.piel-nav .logo { width: 44px; height: 44px; } body.piel-nav .brand b { font-size: 15px; letter-spacing: 1.2px; } body.piel-nav .brand small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     body.piel-nav .clock { position: fixed; top: 24px; right: 92px; color: var(--black); } body.piel-nav .clock small { color: var(--mute); }
     body.piel-nav #pielTema { position: fixed; top: 25px; right: 36px; }
+    body.piel-nav .clock, body.piel-nav #pielTema { transition: opacity .15s; } body.piel-nav.piel-bajo .clock, body.piel-nav.piel-bajo #pielTema { opacity: 0; pointer-events: none; }
     #pielNav { position: fixed; z-index: 6; top: 92px; bottom: 0; left: 0; width: var(--lado); padding: 6px 14px 20px; overflow-y: auto; scrollbar-width: none; }
     body.piel-nav #pielNav { display: flex; flex-direction: column; gap: 3px; }
     #pielNav .n { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--rojo); color: #fff; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; } #pielNav .on .n { background: #fff; color: var(--rojo); }
@@ -864,6 +865,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
         <div><label for="visitas">Visitas al local</label><input id="visitas" inputmode="numeric" autocomplete="off" placeholder="0"></div>
         <div><label for="conCompra">Visitas con compra</label><input id="conCompra" inputmode="numeric" autocomplete="off" placeholder="0"></div>
       </div>
+      <div class="field hidden" id="fChilexpress"><label for="chilexpress">Clientes de Chilexpress <span class="opt">(0 si no hubo)</span></label><input id="chilexpress" inputmode="numeric" autocomplete="off" placeholder="0"></div>
       <div class="kpis">
         <div class="kpi"><small>Cumplimiento meta</small><b id="kMeta">—</b><div class="bar"><i id="barMeta"></i></div></div>
         <div class="kpi"><small>Conversión</small><b id="kConv">—</b><div class="bar"><i id="barConv"></i></div></div>
@@ -1061,6 +1063,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
     });
     cuerpo.insertBefore(nav, document.querySelector('main'));
 
+    window.addEventListener('scroll', () => cuerpo.classList.toggle('piel-bajo', window.scrollY > 20), { passive: true }); // en computador, el reloj no tapa los campos al bajar
     let vista = '';
     function pintar() {
       const v = [...document.querySelectorAll('main > section')].find(s => !s.classList.contains('hidden')), id = v ? v.id : '';
@@ -1136,7 +1139,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V96';
+  const VERSION_APP = 'V97';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -1613,9 +1616,10 @@ document.documentElement.dataset.tema=acsTema(false)</script>
 
   /* ── Cierre ── */
   let presupuesto = 0;
+  const LOCAL_CHILEXPRESS = 'Gabriela Mistral', conChilexpress = () => S.local === LOCAL_CHILEXPRESS; // V97: solo informativo, no entra en ningún cálculo
   function abrirCierre() {
-    ['retiroEfectivo', 'gastosEfectivo', 'detalleGastos', 'saldoCaja', 'ventasDia', 'visitas', 'conCompra', 'obs'].forEach(id => { $(id).value = ''; $(id).classList.remove('invalid'); });
-    fotoCierreLimpia(); verGastos();
+    ['retiroEfectivo', 'gastosEfectivo', 'detalleGastos', 'saldoCaja', 'ventasDia', 'visitas', 'conCompra', 'chilexpress', 'obs'].forEach(id => { $(id).value = ''; $(id).classList.remove('invalid'); });
+    fotoCierreLimpia(); verGastos(); $('fChilexpress').classList.toggle('hidden', !conChilexpress());
     $('cierreLocal').textContent = S.local; $('cierreAlerta').classList.add('hidden');
     presupuesto = 0; S.idEnvio = nuevoId(); calcular();
     $('btnCierre').disabled = false; salirCorreccion();
@@ -1648,6 +1652,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
     $('retiroEfectivo').value = m(c.retiro); $('saldoCaja').value = m(c.saldo); $('ventasDia').value = m(c.ventas);
     $('gastosEfectivo').value = m(c.gastos); $('detalleGastos').value = c.detalleGastos || ''; fotoCierreLimpia(c.fotoGastos); verGastos();
     $('visitas').value = String(c.visitas); $('conCompra').value = String(Math.max(0, c.visitas - c.sinCompra)); $('obs').value = c.obs || ''; $('motivo').value = '';
+    $('chilexpress').value = c.chilexpress == null ? '' : String(c.chilexpress); $('fChilexpress').classList.toggle('hidden', !conChilexpress());
     $('fMotivo').classList.remove('hidden'); $('btnCorregir').classList.add('hidden'); $('cierreAlerta').classList.add('hidden');
     $('btnCierre').textContent = 'Guardar corrección'; $('cierreLocal').textContent = S.local + ' · corrigiendo el cierre de hoy';
     calcular(); ver('v-cierre');
@@ -1669,7 +1674,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
     const d = e.target.value.replace(/\D/g, '').slice(0, 10);
     e.target.value = d ? fmtCLP.format(Number(d)) : ''; e.target.classList.remove('invalid'); calcular();
   }));
-  ['visitas', 'conCompra'].forEach(id => $(id).addEventListener('input', e => {
+  ['visitas', 'conCompra', 'chilexpress'].forEach(id => $(id).addEventListener('input', e => {
     e.target.value = e.target.value.replace(/\D/g, '').slice(0, 5); e.target.classList.remove('invalid'); calcular();
   }));
   const num = id => $(id).value.replace(/\D/g, '');
@@ -1689,7 +1694,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
     if (S.ocupado) return;
     $('cierreAlerta').classList.add('hidden');
     const falta = [];
-    [['retiroEfectivo', 'retiro de efectivo'], ['gastosEfectivo', 'gastos en efectivo'], ['saldoCaja', 'saldo en caja'], ['ventasDia', 'ventas del día'], ['visitas', 'visitas'], ['conCompra', 'visitas con compra']]
+    [['retiroEfectivo', 'retiro de efectivo'], ['gastosEfectivo', 'gastos en efectivo'], ['saldoCaja', 'saldo en caja'], ['ventasDia', 'ventas del día'], ['visitas', 'visitas'], ['conCompra', 'visitas con compra']].concat(conChilexpress() ? [['chilexpress', 'clientes de Chilexpress']] : [])
       .forEach(([id, n]) => { if (num(id) === '') { $(id).classList.add('invalid'); falta.push(n); } });
     if (falta.length) { alerta('Completa: ' + falta.join(', ') + '.'); return; }
     if (Number(num('conCompra')) > Number(num('visitas'))) { $('conCompra').classList.add('invalid'); alerta('Las visitas con compra no pueden superar el total de visitas.'); return; }
@@ -1714,7 +1719,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
     cerrarModal();
     ubicar().then(p => api(S.corrige ? 'corregirCierre' : 'registrarCierre', S.token, {
       motivo: S.corrige ? $('motivo').value.trim() : undefined, local: S.local, retiroEfectivo: num('retiroEfectivo'), gastosEfectivo: num('gastosEfectivo'), detalleGastos: $('detalleGastos').value, fotoGastos: Number(num('gastosEfectivo')) ? EF.fotoCierre || undefined : undefined, saldoCaja: num('saldoCaja'), ventasDia: num('ventasDia'), visitas: num('visitas'),
-      visitasConCompra: num('conCompra'), observaciones: $('obs').value, lat: p.lat, lng: p.lng, precision: p.precision, idEnvio: S.idEnvio,
+      visitasConCompra: num('conCompra'), clientesChilexpress: conChilexpress() ? num('chilexpress') : undefined, observaciones: $('obs').value, lat: p.lat, lng: p.lng, precision: p.precision, idEnvio: S.idEnvio,
     })).then(r => {
       S.ocupado = false; b.textContent = S.corrige ? 'Guardar corrección' : 'Registrar cierre'; b.disabled = false;
       if (r.ok) { const fueCorreccion = S.corrige; salirCorreccion(); pintarEstado(r.estado); modal('ok', fueCorreccion ? '¡Cierre corregido!' : '¡Cierre registrado!', r.mensaje, r.resumen || '', [{ t: 'Volver al menú', cls: 'dark', fn: () => ver('v-menu') }]); }
