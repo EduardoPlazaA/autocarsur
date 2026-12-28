@@ -1152,7 +1152,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V101';
+  const VERSION_APP = 'V102';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -1483,8 +1483,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
   function entrarMenu(estado) {
     $('saludo').textContent = 'Hola, ' + S.usuario.nombre.split(' ')[0];
     $('subtitulo').textContent = S.usuario.nombre;
-    const preferido = store.get('acs_local');
-    S.local = S.locales.includes(preferido) ? preferido : (S.locales.includes(S.usuario.local) ? S.usuario.local : S.locales[0]);
+    S.localElegido = null; S.local = localSugerido(estado);
     pintarLocales(); pintarEstado(estado); ver('v-menu');
   }
   function pintarLocales() {
@@ -1492,14 +1491,35 @@ document.documentElement.dataset.tema=acsTema(false)</script>
     S.locales.forEach(l => {
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = l; b.setAttribute('aria-pressed', String(l === S.local));
-      b.addEventListener('click', () => { S.local = l; store.set('acs_local', l); pintarLocales(); });
+      b.addEventListener('click', () => elegirLocal(l));
       c.appendChild(b);
     });
+  }
+  function elegirLocal(l) { S.local = l; S.localElegido = hoyChile(); store.set('acs_local', l); pintarLocales(); }
+  /* V102 · Orden: la marca de hoy, el turno de hoy, el último elegido en este teléfono, el local de la persona */
+  function localSugerido(e) {
+    const hoy = e && e.hoy && e.hoy.fecha === hoyChile(), u = hoy && e.ultimaMarca, g = hoy && e.guia;
+    return [u && u.local, g && g.turno, store.get('acs_local'), S.usuario.local].find(l => S.locales.includes(l)) || S.locales[0];
+  }
+  /* Local en cuyo radio está el teléfono; null si el GPS es impreciso o no está en ninguno (ahí no se pregunta nada) */
+  function localPorGps(p) {
+    const g = S.estado && S.estado.guia; if (!g || !(p.precision <= 300)) return null;
+    const rad = x => x * Math.PI / 180;
+    const metros = l => {
+      const h = Math.sin(rad(l.lat - p.lat) / 2) ** 2 + Math.cos(rad(p.lat)) * Math.cos(rad(l.lat)) * Math.sin(rad(l.lng - p.lng) / 2) ** 2;
+      return 12742000 * Math.asin(Math.sqrt(h));
+    };
+    const cerca = g.locales.map(l => ({ local: l.local, m: metros(l), radio: l.radio })).filter(x => x.m <= x.radio && S.locales.includes(x.local)).sort((a, b) => a.m - b.m)[0];
+    return cerca ? cerca.local : null;
   }
   function pintarEstado(e) {
     S.soloLectura = !!e.soloLectura; // Esteban: solo mira
     if (!e) return;
     S.estado = e; S.estadoHora = Date.now();
+    // V102: nunca cambiar el local con un cierre o una confirmación abiertos, ni si la persona lo eligió hoy
+    if (S.localElegido !== hoyChile() && $('v-cierre').classList.contains('hidden') && !$('overlay').classList.contains('show')) {
+      const sugerido = localSugerido(e); if (sugerido !== S.local) { S.local = sugerido; pintarLocales(); }
+    }
     const ses = store.get('acs_sesion');
     if (ses && ses.token === S.token) { ses.estado = e; store.set('acs_sesion', ses); }
     const st = $('estado'), u = e.ultimaMarca;
@@ -1619,12 +1639,22 @@ document.documentElement.dataset.tema=acsTema(false)</script>
   function enviarMarca(tipo) {
     cerrarModal();
     const idEnvio = nuevoId();
-    ubicar().then(p => api('marcar', S.token, { tipo, local: S.local, lat: p.lat, lng: p.lng, precision: p.precision, dispositivo: navigator.userAgent, idEnvio }))
+    const fallo = e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', typeof e === 'string' ? e : textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); };
+    const guardar = p => api('marcar', S.token, { tipo, local: S.local, lat: p.lat, lng: p.lng, precision: p.precision, dispositivo: navigator.userAgent, idEnvio })
       .then(r => {
         if (r.ok) { pintarEstado(r.estado); modal('ok', '¡Listo!', r.mensaje, r.aviso || '', [{ t: 'Volver al menú', cls: 'dark' }]); }
         else modal('err', 'No se pudo registrar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
       })
-      .catch(e => { if (!sesionError(e)) modal('err', 'No se pudo registrar', typeof e === 'string' ? e : textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); });
+      .catch(fallo);
+    ubicar().then(p => {
+      const aqui = localPorGps(p);
+      if (!aqui || aqui === S.local) return guardar(p);
+      modal('ask', `Estás en ${aqui}, ¿marcas ahí?`, `Tienes elegido ${S.local}.`, '', [
+        { t: `Sí, marcar en ${aqui}`, cls: 'green', fn: () => { elegirLocal(aqui); guardar(p); } },
+        { t: `No, marcar en ${S.local}`, sec: true, fn: () => guardar(p) },
+        { t: 'Cancelar', sec: true },
+      ]);
+    }).catch(fallo);
   }
 
   /* ── Cierre ── */
@@ -1643,6 +1673,14 @@ document.documentElement.dataset.tema=acsTema(false)</script>
       servidor('obtenerPresupuesto', S.token, S.local).then(r => aplicarMeta(r.presupuesto || 0, r.cerrado)).catch(sesionError);
     }
     ver('v-cierre');
+  }
+  /* V102: cambia de local el cierre que se está llenando, sin borrar lo escrito */
+  function cambiarLocalCierre(l) {
+    elegirLocal(l); $('cierreLocal').textContent = l; $('fChilexpress').classList.toggle('hidden', !conChilexpress());
+    $('cierreAlerta').classList.add('hidden'); $('btnCorregir').classList.add('hidden'); S.cierreHoy = null;
+    const hoy = S.estado && S.estado.hoy;
+    if (hoy && hoy.fecha === hoyChile()) aplicarMeta(hoy.presupuesto[l] || 0, hoy.cerrados.includes(l));
+    else servidor('obtenerPresupuesto', S.token, l).then(r => aplicarMeta(r.presupuesto || 0, r.cerrado)).catch(sesionError);
   }
   function aplicarMeta(meta, cerrado) {
     presupuesto = meta;
@@ -1727,14 +1765,24 @@ document.documentElement.dataset.tema=acsTema(false)</script>
       { t: 'Sí, registrar cierre', cls: 'dark', fn: enviarCierre }, { t: 'Revisar', sec: true },
     ]);
   });
-  function enviarCierre() {
+  function enviarCierre(localConfirmado) {
     S.ocupado = true; const b = $('btnCierre'); b.disabled = true; b.innerHTML = '<span class="spinner"></span>Enviando…';
     cerrarModal();
-    ubicar().then(p => api(S.corrige ? 'corregirCierre' : 'registrarCierre', S.token, {
+    ubicar().then(p => {
+      const aqui = localPorGps(p);
+      if (S.corrige || localConfirmado === true || !aqui || aqui === S.local) return p;
+      modal('ask', `Estás en ${aqui}, ¿el cierre es de ahí?`, `Tienes elegido ${S.local}.`, 'Al cambiar de local, lo que escribiste se mantiene: revísalo y registra de nuevo.', [
+        { t: `Sí, cambiar a ${aqui}`, cls: 'green', fn: () => cambiarLocalCierre(aqui) },
+        { t: `No, registrar ${S.local}`, sec: true, fn: () => enviarCierre(true) },
+        { t: 'Revisar', sec: true },
+      ]);
+      return null;
+    }).then(p => p && api(S.corrige ? 'corregirCierre' : 'registrarCierre', S.token, {
       motivo: S.corrige ? $('motivo').value.trim() : undefined, local: S.local, retiroEfectivo: num('retiroEfectivo'), gastosEfectivo: num('gastosEfectivo'), detalleGastos: $('detalleGastos').value, fotoGastos: Number(num('gastosEfectivo')) ? EF.fotoCierre || undefined : undefined, saldoCaja: num('saldoCaja'), ventasDia: num('ventasDia'), visitas: num('visitas'),
       visitasConCompra: num('conCompra'), clientesChilexpress: conChilexpress() ? num('chilexpress') : undefined, observaciones: $('obs').value, lat: p.lat, lng: p.lng, precision: p.precision, idEnvio: S.idEnvio,
     })).then(r => {
       S.ocupado = false; b.textContent = S.corrige ? 'Guardar corrección' : 'Registrar cierre'; b.disabled = false;
+      if (!r) return; // se preguntó el local: todavía no se envió nada
       if (r.ok) { const fueCorreccion = S.corrige; salirCorreccion(); pintarEstado(r.estado); modal('ok', fueCorreccion ? '¡Cierre corregido!' : '¡Cierre registrado!', r.mensaje, r.resumen || '', [{ t: 'Volver al menú', cls: 'dark', fn: () => ver('v-menu') }]); }
       else if (r.puedeCorregir && r.cierre && !S.corrige) modal('err', 'El cierre ya existe', r.error, '', [{ t: 'Corregir cierre', cls: 'dark', fn: () => { S.cierreHoy = r.cierre; entrarCorreccion(r.cierre); } }, { t: 'Entendido', sec: true }]);
       else modal('err', S.corrige ? 'No se pudo corregir' : 'No se pudo registrar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
