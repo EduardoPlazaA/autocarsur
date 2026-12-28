@@ -755,6 +755,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
       </div>
       <div class="saludo-dia hidden" id="saludoDia" role="status"><button type="button" class="cerrar" id="sdCerrar" aria-label="Cerrar mensaje">✕</button><b id="sdTit"></b><p id="sdTxt"></p></div>
       <div class="local-pick" id="localPick" role="group" aria-label="Local"></div>
+      <button type="button" class="secondary ancho-total hidden" id="btnAbrirCuadre">⚖️ Cuadrar caja</button>
       <div class="franja hidden" id="franjaEfec" aria-label="Efectivo">
 
       </div>
@@ -877,6 +878,18 @@ document.documentElement.dataset.tema=acsTema(false)</script>
   </section>
 
   <!-- 6. Control de efectivo -->
+  <section id="v-cuadre" class="card hidden">
+    <button class="back" data-volver type="button">← Menú</button>
+    <h2>Cuadrar caja</h2>
+    <p class="sub">Para casos fortuitos: deja el efectivo igual a lo que hay de verdad. Queda registrado con tu motivo.</p>
+    <div class="field"><label for="cqCaja">Caja</label><select id="cqCaja"></select></div>
+    <p class="sub">La app muestra <b id="cqApp">$0</b></p>
+    <div class="field"><label for="cqReal">Cuánto hay de verdad</label><div class="money"><input id="cqReal" inputmode="numeric" autocomplete="off"></div></div>
+    <p class="sub" id="cqDif"></p>
+    <div class="field"><label for="cqMotivo">Motivo</label><textarea id="cqMotivo" maxlength="200" placeholder="Ej: faltó plata al contar en el local"></textarea></div>
+    <button class="primary dark" id="btnCuadre" type="button">Cuadrar caja</button>
+  </section>
+
   <section id="v-efectivo" class="card hidden">
     <button class="back" data-volver type="button">← Menú</button>
     <h2>Control de efectivo</h2>
@@ -1139,7 +1152,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V97';
+  const VERSION_APP = 'V98';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -1222,7 +1235,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
     obtenerInicio: 'Cargando…', ingresar: 'Verificando tu PIN…', marcar: 'Registrando tu marca…',
     registrarCierre: 'Guardando el cierre…', misDocumentos: 'Cargando tus documentos…', docsEquipo: 'Cargando los documentos del equipo…', abrirDocumentoEquipo: 'Abriendo el documento…',
     abrirDocumento: 'Abriendo el documento…', confirmarDocumento: 'Registrando tu confirmación…',
-    registrarRetiro: 'Registrando el retiro…', registrarDeposito: 'Subiendo el comprobante…', registrarGastoEfectivo: 'Guardando el gasto…', registrarGasto: 'Registrando el gasto…', anularGasto: 'Anulando el gasto…', asignarPresupuestoGastos: 'Guardando el presupuesto…', verComprobanteGasto: 'Abriendo el respaldo…',
+    registrarRetiro: 'Registrando el retiro…', registrarDeposito: 'Subiendo el comprobante…', registrarGastoEfectivo: 'Guardando el gasto…', registrarCuadreCaja: 'Cuadrando la caja…', registrarGasto: 'Registrando el gasto…', anularGasto: 'Anulando el gasto…', asignarPresupuestoGastos: 'Guardando el presupuesto…', verComprobanteGasto: 'Abriendo el respaldo…',
     crearCotizacion: 'Generando la cotización…', pdfCotizacion: 'Preparando el PDF…', aprobarCotizacion: 'Guardando la aprobación…', cambiarEstadoCotizacion: 'Guardando…',
     obtenerMiResumen: 'Cargando tu resumen…', obtenerCorreccion: 'Cargando las marcas…', corregirMarca: 'Guardando la corrección…', corregirMasivo: 'Procesando la corrección…',
   }; // obtenerEstado, obtenerPresupuesto y obtenerEfectivo van en segundo plano: la pantalla ya muestra lo que trae el estado del día
@@ -1292,7 +1305,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
   function ver(id) {
     if (recargarEnMenu && id === 'v-menu') { location.reload(); return; }
     document.body.classList.toggle('en-menu', id === 'v-menu'); // diseño de escritorio solo en el inicio
-    ['v-nombres', 'v-pin', 'v-menu', 'v-cierre', 'v-docs', 'v-efectivo', 'v-prov', 'v-corr', 'v-res', 'v-turnos', 'v-tiempo', 'v-mipin', 'v-gastos', 'v-cotiz'].forEach(v => $(v).classList.toggle('hidden', v !== id));
+    ['v-nombres', 'v-pin', 'v-menu', 'v-cierre', 'v-docs', 'v-efectivo', 'v-prov', 'v-corr', 'v-res', 'v-turnos', 'v-tiempo', 'v-mipin', 'v-gastos', 'v-cotiz', 'v-cuadre'].forEach(v => $(v).classList.toggle('hidden', v !== id));
     window.scrollTo(0, 0);
   }
   document.querySelectorAll('[data-volver]').forEach(b => b.addEventListener('click', () => { ver('v-menu'); refrescarEstado(); }));
@@ -1822,6 +1835,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
     const tile = $('tileEfec'), franja = $('franjaEfec');
     tile.classList.toggle('hidden', !(ef && ef.maneja));
     franja.classList.toggle('hidden', !(ef && ef.admin));
+    $('btnAbrirCuadre').classList.toggle('hidden', !(ef && ef.cuadra));
     if (!ef) return;
     const r = ef.resumen, n = r.nRetirar + r.nDepositar;
     $('badgeEfec').textContent = n; $('badgeEfec').classList.toggle('hidden', !n);
@@ -1833,6 +1847,41 @@ document.documentElement.dataset.tema=acsTema(false)</script>
       // V89 · En poder de cada persona: lo que retiró de los locales y aún no deposita (como era con Leandro)
       (r.enPoder || []).map(x => `<div class="${x.alerta ? 'alerta' : ''}"><small>👤 En poder de ${esc(x.nombre)}</small><b>${pesos(x.monto)}</b><em>${x.n} retiro(s) por depositar</em></div>`).join('');
   }
+
+  /* V98 · Cuadrar caja (solo Felipe): efectivo en cada local y en poder de cada persona */
+  const CQ = { cajas: [], id: null };
+  function abrirCuadre() {
+    const r = (S.estado && S.estado.efectivo && S.estado.efectivo.resumen) || {};
+    CQ.cajas = Object.entries((r.enLocales || {}).porLocal || {}).map(([l, m]) => ({ tipo: 'local', caja: l, monto: m, t: 'Efectivo en ' + l }))
+      .concat((r.enPoder || []).map(x => ({ tipo: 'persona', caja: x.nombre, monto: x.monto, t: 'En poder de ' + x.nombre })));
+    CQ.id = nuevoId();
+    $('cqCaja').innerHTML = CQ.cajas.map((x, i) => `<option value="${i}">${esc(x.t)}</option>`).join('');
+    $('cqReal').value = ''; $('cqMotivo').value = '';
+    pintarCuadre(); ver('v-cuadre');
+  }
+  function pintarCuadre() {
+    const x = CQ.cajas[$('cqCaja').value], txt = $('cqReal').value;
+    $('cqApp').textContent = pesos(x ? x.monto : 0);
+    const dif = x && txt ? valor($('cqReal')) - x.monto : 0;
+    $('cqDif').textContent = dif ? `${dif > 0 ? 'Sobran' : 'Faltan'} ${pesos(Math.abs(dif))}` : txt ? 'Cuadra con la app' : '';
+  }
+  $('btnAbrirCuadre').addEventListener('click', abrirCuadre);
+  $('cqCaja').addEventListener('change', () => { CQ.id = nuevoId(); $('cqReal').value = ''; pintarCuadre(); });
+  $('cqReal').addEventListener('input', () => { const v = $('cqReal').value.replace(/\D/g, '').slice(0, 10); $('cqReal').value = v ? fmtCLP.format(Number(v)) : ''; pintarCuadre(); });
+  $('btnCuadre').addEventListener('click', () => {
+    const x = CQ.cajas[$('cqCaja').value], motivo = $('cqMotivo').value.trim();
+    const falta = !x ? 'Elige la caja.' : !$('cqReal').value ? 'Ingresa cuánto hay de verdad (puede ser 0).' : valor($('cqReal')) === x.monto ? 'Ya cuadra: es el mismo monto que muestra la app.' : motivo.length < 4 ? 'Escribe el motivo del cuadre.' : '';
+    if (falta) return modal('err', 'Falta información', falta, '', [{ t: 'Entendido', cls: 'dark' }]);
+    const real = valor($('cqReal'));
+    modal('ask', `¿Dejar ${x.t} en ${pesos(real)}?`, `Hoy muestra ${pesos(x.monto)}`, motivo, [
+      { t: 'Sí, cuadrar', cls: 'dark', fn: () => api('registrarCuadreCaja', S.token, { tipo: x.tipo, caja: x.caja, esperado: x.monto, real, motivo, idEnvio: CQ.id }).then(r => {
+        if (!r.ok) return modal('err', 'No se pudo cuadrar', r.error, '', [{ t: 'Entendido', cls: 'dark' }]);
+        modal('ok', '¡Caja cuadrada!', r.mensaje, r.aviso || '', [{ t: 'Continuar', cls: 'dark' }]);
+        ver('v-menu'); if (r.estado) pintarEstado(r.estado);
+      }).catch(e => { if (!sesionError(e)) modal('err', 'No se pudo cuadrar', textoRed('Sin conexión. Intenta de nuevo.'), '', [{ t: 'Entendido', cls: 'dark' }]); }) },
+      { t: 'Revisar', sec: true },
+    ]);
+  });
 
   const EF = { datos: null, tab: 'retirar', foto: null, fotoGasto: null, tocado: false };
   const firmaEf = d => JSON.stringify(d ? [d.porRetirar, d.porDepositar, d.depositos, d.gastos] : null);
