@@ -721,7 +721,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
 <header>
   <div class="top">
     <div class="logo" id="btnLogo" role="button" tabindex="0" aria-label="Ir al menú principal" title="Ir al menú principal"><img src="logo.jpg" alt="AutoCarSur"></div>
-    <div class="brand"><b>AUTOCAR<span>SUR</span></b><small id="subtitulo">Your Auto Partner</small></div>
+    <div class="brand"><b>AUTOCAR<span>SUR</span></b><small id="subtitulo"></small></div>
     <div class="clock"><b id="reloj">--:--</b><small id="fecha"></small></div>
   </div>
 </header>
@@ -1152,7 +1152,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V98';
+  const VERSION_APP = 'V101';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -1554,7 +1554,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
     servidor('obtenerEstado', S.token).then(r => r.ok && pintarEstado(r.estado)).catch(sesionError);
   }
   $('btnSalir').addEventListener('click', salir);
-  function salir() { CO.datos = null; CO.persona = null; RS.d = null; RS.fecha = null; store.del('acs_sesion'); S.token = null; S.usuario = null; S.estado = null; S.estadoHora = 0; const id = store.get('acs_usuario'); if (id) elegir(id); else ver('v-nombres'); $('subtitulo').textContent = 'Your Auto Partner'; }
+  function salir() { CO.datos = null; CO.persona = null; RS.d = null; RS.fecha = null; store.del('acs_sesion'); S.token = null; S.usuario = null; S.estado = null; S.estadoHora = 0; const id = store.get('acs_usuario'); if (id) elegir(id); else ver('v-nombres'); $('subtitulo').textContent = ''; }
   function sesionError(err) {
     const m = String(err && err.message || err);
     if (m.includes('SESION')) { modal('err', 'Sesión vencida', 'Ingresa nuevamente con tu PIN.', '', [{ t: 'Entendido', fn: salir }]); return true; }
