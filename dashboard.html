@@ -2214,6 +2214,64 @@ function tarjetaIvaGastos(ms, corte) {
     <p class="sub" style="margin-top:6px">Las compras registradas antes de la V95 no tienen el IVA anotado: se estiman al 19% incluido. Antes del primer mes con compras registradas no se estima el F29. El remanente parte en $0.</p></div>`;
 }
 
+/* V99 · Chilexpress (solo Gabriela Mistral): clientes del cierre, aparte de las entradas de AutoCarSur, y cruce con la venta.
+   La comparación parte el primer día con clientes de Chilexpress (mayor que 0): los días anteriores en 0 no cuentan. */
+const DIAS_ANTES_CHX = 28, DIAS_MINIMOS_CHX = 14;
+function chilexpressDatos(ini, fin) {
+  const hasta = E.R.hoy, todos = cierresRango('0000-00-00', hasta, LOCAL_CHILEXPRESS);
+  const inicio = todos.reduce((m, c) => (c.chx > 0 && (!m || c.f < m) ? c.f : m), '');
+  const orden = (a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : 0);
+  const dias = todos.filter(c => c.chx != null && c.f >= ini && c.f <= fin).sort(orden);
+  const prom = l => {
+    const v = l.filter(c => c.bicom != null), s = (a, k) => a.reduce((t, c) => t + k(c), 0);
+    return { n: l.length, entradas: l.length ? s(l, c => c.visitas) / l.length : null, chx: l.length ? s(l, c => c.chx || 0) / l.length : null,
+      venta: v.length ? s(v, c => (E.conIva ? c.bicom : c.bicom / IVA)) / v.length : null };
+  };
+  const antes = inicio ? prom(todos.filter(c => c.f >= sumar(inicio, -DIAS_ANTES_CHX) && c.f < inicio)) : null;
+  const desde = inicio ? prom(todos.filter(c => c.f >= inicio && c.chx != null)) : null;
+  return { inicio, dias, antes, desde };
+}
+const ventaChx = c => (c.bicom == null ? null : Math.round(E.conIva ? c.bicom : c.bicom / IVA));
+function cardChilexpress(ini, fin) {
+  if (E.local !== 'TODOS' && E.local !== LOCAL_CHILEXPRESS) return '';
+  const x = chilexpressDatos(ini, fin), d = x.dias;
+  let h = `<div class="card" style="margin-top:14px"><h3>Chilexpress · ${esc(LOCAL_CHILEXPRESS)}</h3>
+    <div class="sub">${esc(etiquetaPer({ ini, fin }))} · clientes anotados en el cierre, aparte de las entradas de AutoCarSur</div>`;
+  if (!d.length) h += '<p class="vacio">Sin cierres con el dato de Chilexpress en el período</p>';
+  else {
+    const s = k => d.reduce((t, c) => t + k(c), 0), tc = s(c => c.chx), te = s(c => c.visitas), tv = s(c => ventaChx(c) || 0);
+    h += '<div class="grid kpis fila" style="--n:3">' + kpi('Clientes Chilexpress', ent(tc), `${ent(tc / d.length)} por día · ${d.length} día(s)`)
+      + kpi('Entradas AutoCarSur', ent(te), `${ent(te / d.length)} por día, mismos días`)
+      + kpi('Chilexpress por cada 10 entradas', te ? (tc / te * 10).toFixed(1).replace('.', ',') : '—', 'comparación entre ambos flujos') + '</div>';
+    h += leyenda([['Entradas AutoCarSur', COLORES[0]], ['Clientes Chilexpress', COLORES[1]], ['Venta del local (eje derecho)', '#B8322A', 1]]) + '<div class="lienzo"><canvas id="gChx"></canvas></div>';
+    h += `<div class="tabla"><table id="tablaChx"><thead><tr><th>Fecha</th><th class="r">Chilexpress</th><th class="r">Entradas AutoCarSur</th><th class="r">Venta Bicom</th></tr></thead><tbody>
+      ${d.slice().reverse().slice(0, 31).map(c => `<tr><td>${fCorta(c.f)} ${c.f.slice(0, 4)}</td><td class="r num">${ent(c.chx)}</td><td class="r num">${ent(c.visitas)}</td><td class="r num">${ventaChx(c) == null ? '—' : clp(ventaChx(c))}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td>Total (${d.length} día${d.length === 1 ? '' : 's'})</td><td class="r num">${ent(tc)}</td><td class="r num">${ent(te)}</td><td class="r num">${clp(tv)}</td></tr></tfoot></table></div>`;
+  }
+  h += '<h3 style="margin-top:18px">¿Cambian las ventas con Chilexpress?</h3>';
+  if (!x.inicio) return h + '<p class="vacio">La comparación empieza con el primer cierre que anote clientes de Chilexpress</p></div>';
+  const a = x.antes, b = x.desde, dif = (n, o) => (n == null || !o ? '—' : `<span class="chip ${n >= o ? 'up' : 'down'}">${n >= o ? '▲' : '▼'} ${pct(Math.abs(n / o - 1), 0)}</span>`);
+  const fila = (t, k, f) => `<tr><td>${t}</td><td class="r num">${a[k] == null ? '—' : f(a[k])}</td><td class="r num">${b[k] == null ? '—' : f(b[k])}</td><td class="r">${dif(b[k], a[k])}</td></tr>`;
+  h += `<div class="tabla"><table id="tablaChxAntes"><thead><tr><th>Promedio por día</th><th class="r">Antes (${a.n} días)</th><th class="r">Desde el ${fCorta(x.inicio)} (${b.n} días)</th><th class="r">Cambio</th></tr></thead><tbody>
+    ${fila('Venta del local', 'venta', clp)}${fila('Entradas AutoCarSur', 'entradas', ent)}</tbody></table></div>`;
+  return h + `<p class="sub" style="margin-top:8px">"Antes" son los ${DIAS_ANTES_CHX} días previos al primer cliente de Chilexpress. Solo días con cierre. No depende del período elegido arriba.${b.n < DIAS_MINIMOS_CHX ? ` <b>Aún son pocos días (${b.n} de ${DIAS_MINIMOS_CHX}) para sacar conclusiones.</b>` : ' Otros factores (temporada, feriados, quincena) también mueven las ventas.'}</p></div>`;
+}
+function graficoChilexpress(ini, fin) {
+  if (!$('gChx')) return;
+  const d = chilexpressDatos(ini, fin).dias;
+  grafico('gChx', {
+    fmt: ent, fmtEje: ent, y2: { fmt: mm },
+    data: {
+      labels: d.map(c => fCorta(c.f)),
+      datasets: [
+        { label: 'Entradas AutoCarSur', data: d.map(c => c.visitas), backgroundColor: COLORES[0], borderRadius: 3, order: 2 },
+        { label: 'Clientes Chilexpress', data: d.map(c => c.chx), backgroundColor: COLORES[1], borderRadius: 3, order: 2 },
+        { type: 'line', label: 'Venta del local', data: d.map(ventaChx), yAxisID: 'y2', fmt: clp, borderColor: '#B8322A', backgroundColor: '#B8322A', borderWidth: 2, pointRadius: 2, tension: .25, order: 0 },
+      ],
+    },
+  });
+}
+
 function tabClientes(r) {
   const R = E.R;
   if (!R.primerCierre && !R.finHistCli) {
@@ -2265,9 +2323,11 @@ function tabClientes(r) {
         <td class="r num">${x.entradas ? pct(x.compras / x.entradas, 0) : '—'}</td></tr>`;
     }).join('')}</tbody></table></div>
     <p class="sub" style="margin-top:10px">"vs mes ant." y "vs año ant." comparan el promedio diario de entradas, para que un mes en curso o con días sin cierre no se vea como caída.</p></div>`;
+  html += cardChilexpress(r.ini, corte);
   html += cardDiaCli(r.ini, corte);
   $('contenido').innerHTML = html;
   activarDiaCli(r.ini, corte);
+  graficoChilexpress(r.ini, corte);
 
   grafico('gCli', {
     fmt: ent, fmtEje: ent, etiquetas: { ds: 0, fmt: ent }, y2: { fmt: v => pct(v, 0), max: 1 },
