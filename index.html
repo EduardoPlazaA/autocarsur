@@ -470,7 +470,7 @@
   .pv-ct-acc { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .pv-ct-acc .pv-comp { margin-top: 0; text-decoration: none; display: inline-block; }
   .pv-ct-form { margin: 0 0 10px; } .pv-ct-form > b { display: block; margin-bottom: 8px; }
   #v-prov .segtab button { font-size: 13px; padding: 9px 2px; }
-  .pv-filtro { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; } .pv-filtro select { flex: 1; }
+  .pv-filtro { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; } .pv-filtro select { flex: 1; } .pv-filtro label { min-width: 72px; }
   #pvObs { width: 100%; min-height: 64px; resize: vertical; font: inherit; } .est.ok { background: var(--green-tint); color: var(--green); }
   .franja small { display: block; color: var(--mute); font-size: 12px; font-weight: 600; }
   .franja b { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--black); }
@@ -1152,7 +1152,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
      la versión publicada en segundo plano. Si llega una versión nueva justo al abrir, se recarga sola (nunca con algo a medio escribir). */
   /* Versión de la pantalla: SUBIR EN CADA PUBLICACIÓN. El teléfono deja la app abierta en memoria días enteros: al volver a ella
      (más de 1 min después) se revisa la versión publicada y, si cambió, se recarga en el menú (nunca con un formulario a medio llenar). */
-  const VERSION_APP = 'V102';
+  const VERSION_APP = 'V103';
   let recargarEnMenu = false;
   if (enApi) {
     let ultimaRevision = Date.now();
@@ -2115,7 +2115,7 @@ document.documentElement.dataset.tema=acsTema(false)</script>
   }
 
   /* ── Proveedores: factura de compra (fecha, proveedor, cotización, factura, monto, tipo, locales), vencimiento automático y pago ── */
-  const PV = { datos: null, tab: 'nueva', tocado: false, tipo: '', loc: '', filtro: '', comp: null, dias: 60, busca: '', ctEdit: '' };
+  const PV = { datos: null, tab: 'nueva', tocado: false, tipo: '', loc: '', filtro: '', comp: null, mes: '', busca: '', ctEdit: '' };
   const hoyTxt = () => (S.estado && S.estado.hoy && S.estado.hoy.fecha) || new Date().toLocaleDateString('sv-SE');
   const fVence = f => new Date(f + 'T12:00:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' });
   const entreDias = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
@@ -2949,16 +2949,18 @@ document.documentElement.dataset.tema=acsTema(false)</script>
     img.src = url;
   }
   function vistaRecientes(d) {
-    if (!d.recientes.length) return `<div class="empty">${d.paga || d.soloLectura ? 'Aún no hay compras registradas' : 'Aún no hay facturas pagadas en los últimos 60 días'}</div>`;
+    if (!d.recientes.length) return `<div class="empty">${d.paga || d.soloLectura ? 'Aún no hay compras registradas' : 'Aún no hay facturas pagadas en los últimos 12 meses'}</div>`;
     const provs = [...new Set(d.recientes.map(c => c.prov))].sort((a, b) => a.localeCompare(b, 'es'));
     if (PV.filtro && !provs.includes(PV.filtro)) PV.filtro = '';
-    const desde = sumarDia(hoyTxt(), -PV.dias), enRango = d.recientes.filter(c => c.fecha >= desde || c.registrado >= desde);
-    const l = PV.filtro ? enRango.filter(c => c.prov === PV.filtro) : enRango;
-    const total = l.reduce((s, c) => s + c.monto, 0);
-    return `<p class="sub" style="margin:0 0 8px">${d.paga || d.soloLectura ? 'Compras' : 'Facturas pagadas'} · últimos ${PV.dias} días</p>
-      <div class="chips" id="pvDias" style="margin:0 0 10px">${[15, 30, 60].map(n => `<button type="button" data-dias="${n}"${n === PV.dias ? ' class="on"' : ''}>${n} días</button>`).join('')}</div>
-      <div class="pv-filtro"><label for="pvFiltro" class="sub" style="margin:0">Proveedor</label><select id="pvFiltro"><option value="">Todos (${enRango.length})</option>${provs.map(p => `<option value="${esc(p)}"${p === PV.filtro ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
-      ${PV.filtro || PV.dias !== 60 ? `<p class="sub" style="margin:0 0 4px">${l.length} factura(s) · ${pesos(total)}</p>` : ''}${l.length ? '' : `<div class="empty">Sin compras en los últimos ${PV.dias} días</div>`}`
+    const actual = hoyTxt().slice(0, 7), meses = [...new Set([actual, ...d.recientes.map(c => c.fecha.slice(0, 7))])].sort().reverse();
+    if (!meses.includes(PV.mes)) PV.mes = meses.find(m => m <= actual && d.recientes.some(c => c.fecha.startsWith(m))) || actual; // al entrar: el último mes con compras
+    const nomMes = m => `${MES_LARGO[+m.slice(5) - 1]} ${m.slice(0, 4)}`, delMes = d.recientes.filter(c => c.fecha.startsWith(PV.mes));
+    const l = PV.filtro ? delMes.filter(c => c.prov === PV.filtro) : delMes;
+    const validas = l.filter(c => c.estado !== 'ANULADA'), anul = l.length - validas.length, total = validas.reduce((s, c) => s + c.monto, 0);
+    return `<p class="sub" style="margin:0 0 8px">${d.paga || d.soloLectura ? 'Compras' : 'Facturas pagadas'} por mes de la factura</p>
+      <div class="pv-filtro"><label for="pvMes" class="sub" style="margin:0">Mes</label><select id="pvMes">${meses.map(m => `<option value="${m}"${m === PV.mes ? ' selected' : ''}>${nomMes(m).replace(/^./, x => x.toUpperCase())}</option>`).join('')}</select></div>
+      <div class="pv-filtro"><label for="pvFiltro" class="sub" style="margin:0">Proveedor</label><select id="pvFiltro"><option value="">Todos (${delMes.length})</option>${provs.map(p => `<option value="${esc(p)}"${p === PV.filtro ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+      <p class="sub" style="margin:0 0 4px">${validas.length} factura(s) · ${pesos(total)}${anul ? ` · ${anul} anulada(s), sin sumar` : ''}</p>${l.length ? '' : `<div class="empty">Sin compras en ${nomMes(PV.mes)}</div>`}`
       + l.map(c => filaCompra(c, false, false, d.paga).replace('<small>', `<small>Registró ${esc(c.por)} · `)).join('');
   }
   /* ── V93 · Contactos de proveedores (idea de Leidy): vendedor, teléfono, línea de productos y condición de pago.
@@ -3025,7 +3027,8 @@ document.documentElement.dataset.tema=acsTema(false)</script>
   function activarRecientes() {
     const sel = $('pvFiltro');
     if (sel) sel.addEventListener('change', () => { PV.filtro = sel.value; pintarProv(); });
-    document.querySelectorAll('#pvDias [data-dias]').forEach(b => b.addEventListener('click', () => { PV.dias = +b.dataset.dias; pintarProv(); }));
+    const mes = $('pvMes');
+    if (mes) mes.addEventListener('change', () => { PV.mes = mes.value; pintarProv(); });
     activarRedistribuir();
     activarAbonar();
   }
